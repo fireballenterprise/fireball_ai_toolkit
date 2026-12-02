@@ -6,8 +6,9 @@ applyTo: "**"
 - **A new Fireball app, or a new platform of one, starts from `invoke kit.new_app` and the `fireball_kit`
   packages** (`fireballenterprise/fireball_kit`, local `../fireball_kit`). Never copy another app's account, shell,
   brand, About/splash, MCP or built-in Sidecar code.
-- **Pin a kit tag** (current: **0.5.0**): Swift `kitTag` with `exact:` in `Package.swift`; C# the
-  `external/fireball_kit` submodule at the tag; web/API `"@fireball/kit-web": "github:fireballenterprise/fireball_kit#<tag>"`;
+- **Pin a kit tag** (current: **0.5.0**): Swift `kitTag` with `exact:` in `Package.swift`; C# (Avalonia) the
+  Fireball.Kit NuGet packages at `<FireballKitVersion>` in `platform/avalonia/Directory.Build.props` (GitHub Packages; the restore
+  signs in with `gh`, which needs `read:packages`; Kit 2.2.0+, fireball_kit#204); web/API `"@fireball/kit-web": "github:fireballenterprise/fireball_kit#<tag>"`;
   Android `fireballKitTag` + `includeBuild` in `settings.gradle.kts`. Test an unreleased kit with `FIREBALL_KIT_PATH`.
 - **If the kit lacks something, add it to the kit first,** tag it, then adopt it. An app's own copy is migration debt.
 - **Specs:** `fireball_kit/docs/app_shell.md` (exact labels, order, copy) and `docs/settings_layout.md`. Full inventory and
