@@ -1,4 +1,10 @@
 # Changelog
+## 2.4.3
+**`/show-progress`: a live progress bar with a percentage for any long task, in every repo.**
+
+- New skill `show-progress`: runs the orchestrator's `invoke progress.show` on the task's log (one line now, then every 5 minutes
+  or the interval asked for, until the task ends). Every step is an equal share; its sections split it equally.
+
 ## 2.4.0
 **ty in `tests.style`, `--scope` for the family verbs, and the Brewfile / winget step in setup (orchestrator#253).**
 
