@@ -1,4 +1,16 @@
 # Changelog
+## 2.4.5
+**Company-specific rules leave the toolkit: it stays a generic, public toolkit any org can use.**
+
+Why: the toolkit is public and meant to be usable outside Fireball Enterprise; these rules and the skill are about Fireball's own
+apps and its orchestrator, so they now live in the orchestrator's local layer (`.fireball_orchestrator/`), the only repo that
+needs them.
+
+- Removed instructions: `fireball_kit` (now merged into the orchestrator's `kit.md`), `fireball_log`, `mcp_status_ticker`,
+  `company_name`, `minimum_os_versions`.
+- Removed skill: `show-progress` (it runs the orchestrator's `invoke progress.show`).
+- Examples no longer name personal or product paths (`--repo ../dotfiles`; the Rust setup no longer cites a product).
+
 ## 2.4.3
 **`/show-progress`: a live progress bar with a percentage for any long task, in every repo.**
 

@@ -62,7 +62,7 @@ Skip tests for: `*.md`, config files, `*.toml`, `*.json`
 
 ## Rust repos
 A repo with a `Cargo.toml` is a Rust repo. Ruff's two jobs are split in Rust: **rustfmt** formats (`ruff format`) and
-**clippy** lints (`ruff check`); naming rules are compiler warnings. The standard setup, as in Fireball Helix:
+**clippy** lints (`ruff check`); naming rules are compiler warnings. The standard setup:
 
 - `rust-toolchain.toml` — pinned stable channel with `components = ["clippy", "rustfmt"]`.
 - `rustfmt.toml` — `edition`, `max_width = 100`, `use_field_init_shorthand = true`.

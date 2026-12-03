@@ -22,7 +22,7 @@ pinned CDK CLI in `properties.yml`) runs that task, so its extra steps are inclu
 
 ## Targeting another repo
 `$ARGUMENTS` may start with a repo selector — a family-repo name (`/update fireball_wrangler`)
-or a path (`/update ../../levonbecker/dotfiles`, or a monorepo app folder: `/update ../fireball_sidecar/apps/android`), or `--repo <name|path>` anywhere. With one, the
+or a path (`/update ../dotfiles`, or a monorepo app folder: `/update ../fireball_sidecar/apps/android`), or `--repo <name|path>` anywhere. With one, the
 check runs against that checkout instead of the current one. No selector → the current repo.
 
 ## Which section(s) to act on
