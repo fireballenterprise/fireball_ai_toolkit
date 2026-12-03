@@ -90,7 +90,7 @@ is the reference example.
 `tests.*`, `fix`, `test`, and `repo.{pull,push,cleanup,rebase,squash}` accept a target selector:
 
 - **`--repo <name|path>`** anywhere in `$ARGUMENTS` — a `properties.yml` family-repo name, or a
-  path to any git checkout (`--repo ../../levonbecker/dotfiles`).
+  path to any git checkout (`--repo ../dotfiles`).
 - **`/update` and `/upgrade` also take a bare leading token** as the repo
   (`/update fireball_wrangler`) — resolved as a path when it looks like one (contains `/`
   or starts with `.` / `~` / `/`), else a family-repo name.
