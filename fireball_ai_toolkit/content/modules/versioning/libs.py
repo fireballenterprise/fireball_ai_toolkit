@@ -1,13 +1,21 @@
-"""Update Python package dependencies in pyproject.toml to latest versions.
+"""Update Python package dependencies in pyproject.toml to the newest versions the dependency age rule allows.
 
 IMPORTANT: This only updates the config file. Run /upgrade libs to actually
 install the new versions.
+
+The age rule (fireball_ai_toolkit#123, the family's dependency policy): a patch or minor release is taken once it is at least
+`COOLDOWN` (48 h) old; a new major also needs its x.0.0 to be at least `MAJOR_SOAK` (30 days) old. Prereleases only for a
+dependency already on one. Upload times come from PyPI (`pypi_releases`); a package whose releases can't be read is held, never
+guessed. What is held back is listed with the reason. A dry run never writes.
 """
 
 import json
 import logging
 import re
 import subprocess
+import urllib.request
+from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import tomlkit
@@ -17,6 +25,71 @@ from ..common.utils import error, info, success
 from ..setup.properties import get_repo_local
 
 LOGGER = logging.getLogger(__name__)
+
+COOLDOWN = timedelta(hours=48)
+MAJOR_SOAK = timedelta(days=30)
+_PRERELEASE = re.compile(r"(a|b|rc|dev|alpha|beta|pre|preview)\d*", re.IGNORECASE)
+
+#: (version, upload time) per release, oldest first.
+Releases = list[tuple[str, datetime]]
+
+
+def pypi_releases(name: str) -> Releases | None:
+    """Every non-yanked release of `name` on PyPI with its first upload time; None when PyPI can't be read."""
+    try:
+        with urllib.request.urlopen(f"https://pypi.org/pypi/{name}/json", timeout=20) as response:  # noqa: S310 - fixed https host
+            data = json.loads(response.read().decode())
+    except OSError, ValueError:
+        return None
+    out: Releases = []
+    for version, files in (data.get("releases") or {}).items():
+        live = [f for f in files if not f.get("yanked")]
+        if not live:
+            continue
+        times = [f.get("upload_time_iso_8601") for f in live if f.get("upload_time_iso_8601")]
+        if times:
+            out.append((version, min(datetime.fromisoformat(t.replace("Z", "+00:00")) for t in times)))
+    return sorted(out, key=lambda item: item[1])
+
+
+def _numbers(version: str) -> tuple[int, ...]:
+    return tuple(int(part) for part in re.findall(r"\d+", version.split("+", maxsplit=1)[0])[:4])
+
+
+def _is_prerelease(version: str) -> bool:
+    return bool(_PRERELEASE.search(version.split("+", maxsplit=1)[0].lstrip("v").split(".", 3)[-1])) or bool(
+        re.search(r"(a|b|rc|dev)\d*$", version)
+    )
+
+
+def pick_version(current: str, releases: Releases, now: datetime) -> tuple[str | None, str | None]:
+    """`(version to take, why a newer one is held)`: the newest release the age rule allows above `current` (None: stay), and a
+    note on the newest release skipped (None: nothing newer was skipped)."""
+    allow_pre = _is_prerelease(current)
+    base = _numbers(current)
+    major_start: dict[int, datetime] = {}
+    for version, uploaded in releases:
+        numbers = _numbers(version)
+        if numbers and (not _is_prerelease(version)):
+            major_start.setdefault(numbers[0], uploaded)
+    best: str | None = None
+    held: str | None = None
+    for version, uploaded in sorted(releases, key=lambda item: _numbers(item[0])):
+        numbers = _numbers(version)
+        if not numbers or numbers <= base or (_is_prerelease(version) and not allow_pre):
+            continue
+        if now - uploaded < COOLDOWN:
+            held = f"{version} is {int((now - uploaded).total_seconds() // 3600)} h old (needs 48 h)"
+            continue
+        if numbers[0] > base[0]:
+            start = major_start.get(numbers[0], uploaded)
+            if now - start < MAJOR_SOAK:
+                held = f"{version} is a new major ({numbers[0]}.0.0 is {(now - start).days} days old, needs 30)"
+                continue
+        best = version
+    if best and held and _numbers(held.split(" ", 1)[0]) <= _numbers(best):
+        held = None
+    return best, held
 
 
 def get_outdated_packages() -> list[dict]:
@@ -99,7 +172,14 @@ def get_declared_dependency_names(toml_doc) -> set[str]:
     return names
 
 
-def find_updates(toml_doc, outdated_packages: list[dict], installed_packages: list[dict]) -> list[dict]:
+def find_updates(
+    toml_doc,
+    outdated_packages: list[dict],
+    installed_packages: list[dict],
+    releases_of: Callable[[str], Releases | None] = pypi_releases,
+    now: datetime | None = None,
+    held: list[str] | None = None,
+) -> list[dict]:
     """Find dependencies needing updates in both dependencies and optional-dependencies.
 
     Returns:
@@ -117,12 +197,22 @@ def find_updates(toml_doc, outdated_packages: list[dict], installed_packages: li
     outdated_lookup = {pkg["name"].lower(): pkg for pkg in outdated_packages}
     installed_lookup = {pkg["name"].lower(): pkg for pkg in installed_packages}
 
-    def resolve_latest(pkg_lower: str) -> str | None:
-        if pkg_lower in outdated_lookup:
-            return outdated_lookup[pkg_lower]["latest_version"]
-        if pkg_lower in installed_lookup:
-            return installed_lookup[pkg_lower]["version"]
-        return None
+    when = now or datetime.now(UTC)
+    held_notes = held if held is not None else []
+
+    def resolve_latest(pkg_lower: str, specified: str) -> str | None:
+        """The newest version the age rule allows (`pick_version`) for a package uv reports outdated; else the installed one
+        (already resolved under the rule)."""
+        if pkg_lower not in outdated_lookup:
+            return installed_lookup[pkg_lower]["version"] if pkg_lower in installed_lookup else None
+        releases = releases_of(pkg_lower)
+        if releases is None:
+            held_notes.append(f"{pkg_lower}: PyPI release dates unreadable (held)")
+            return None
+        version, note = pick_version(specified, releases, when)
+        if note:
+            held_notes.append(f"{pkg_lower}: {note}")
+        return version
 
     # Process [project.dependencies]
     if "project" in toml_doc and "dependencies" in toml_doc["project"]:
@@ -134,7 +224,7 @@ def find_updates(toml_doc, outdated_packages: list[dict], installed_packages: li
 
             # Case-insensitive lowercase matching
             pkg_lower = parsed["name"].lower()
-            latest_version = resolve_latest(pkg_lower)
+            latest_version = resolve_latest(pkg_lower, parsed["version"])
             if latest_version and parsed["version"] != latest_version:
                 updates.append(
                     {
@@ -158,7 +248,7 @@ def find_updates(toml_doc, outdated_packages: list[dict], installed_packages: li
                     continue
 
                 pkg_lower = parsed["name"].lower()
-                latest_version = resolve_latest(pkg_lower)
+                latest_version = resolve_latest(pkg_lower, parsed["version"])
                 if latest_version and parsed["version"] != latest_version:
                     updates.append(
                         {
@@ -282,8 +372,11 @@ def main(dry_run: bool, no_confirm: bool) -> None:
     # Load pyproject.toml
     toml_doc, pyproject_path = load_pyproject(repo_path)
 
-    # Find updates
-    updates = find_updates(toml_doc, outdated_packages, installed_packages)
+    # Find updates (the age rule picks each version; `held` collects what it kept back)
+    held: list[str] = []
+    updates = find_updates(toml_doc, outdated_packages, installed_packages, held=held)
+    for note in held:
+        cli.echo(f"   held back: {note}")
 
     if not updates:
         success("All pyproject.toml dependencies are up to date!")

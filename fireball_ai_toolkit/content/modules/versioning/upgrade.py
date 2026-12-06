@@ -6,6 +6,7 @@ import platform
 import re
 import shutil
 import subprocess
+from datetime import UTC, datetime
 from pathlib import Path
 
 from ..common import cli
@@ -14,7 +15,7 @@ from ..common.utils import error, info, success, version_tuple, warning
 from ..setup.properties import get_binary_version, get_repo_local
 
 # Import check functions
-from .libs import get_declared_dependency_names, get_outdated_packages, load_pyproject
+from .libs import COOLDOWN, get_declared_dependency_names, get_outdated_packages, load_pyproject
 from .python import get_runtime_python_version
 from .rust import install_pinned, is_installed, read_pin
 from .sdkman import _channel_suffix, latest_identifier, read_sdkmanrc, read_skip_list
@@ -50,12 +51,19 @@ def rebuild_venv(repo_path: Path, python_version: str) -> None:
         success("Virtual environment rebuilt successfully")
 
 
+def uv_sync_command(now: datetime | None = None) -> list[str]:
+    """`uv sync --upgrade` with `--exclude-newer` at now − 48 h: transitive packages obey the dependency age rule too
+    (fireball_ai_toolkit#123; a major newer than that still waits for its pin in pyproject.toml)."""
+    cutoff = (now or datetime.now(UTC)) - COOLDOWN
+    return ["uv", "sync", "--upgrade", "--exclude-newer", cutoff.strftime("%Y-%m-%dT%H:%M:%SZ")]
+
+
 def run_uv_sync() -> None:
-    """Run uv sync --upgrade to install updated dependencies."""
-    info("Syncing dependencies with uv...")
+    """Run uv sync --upgrade (age-capped, `uv_sync_command`) to install updated dependencies."""
+    info("Syncing dependencies with uv (releases at least 48 h old)...")
 
     result = subprocess.run(
-        ["uv", "sync", "--upgrade"],
+        uv_sync_command(),
         check=False,
     )
 
