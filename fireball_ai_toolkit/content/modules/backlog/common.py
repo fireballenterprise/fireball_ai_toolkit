@@ -118,6 +118,49 @@ def create_issue(repo_nwo: str, *, title: str, body: str, issue_type: str, label
     error(f"`gh issue create` failed: {typed.stderr.strip() or 'no output'}")
 
 
+def board_for(repo_nwo: str, area: str) -> int | None:
+    """The open GitHub Project an issue on `repo_nwo` belongs on: the one open project linked to the repo, else the open
+    project titled like the repo's area label (`Fitness`, `Downloads`); None when neither exists (the caller warns)."""
+    owner, name = repo_nwo.split("/", 1)
+    query = (
+        "query($o:String!,$n:String!){repository(owner:$o,name:$n){projectsV2(first:20){nodes{number title closed}}}}"
+    )
+    linked = gh(["api", "graphql", "-f", f"query={query}", "-F", f"o={owner}", "-F", f"n={name}"], check=False)
+    try:
+        nodes = json.loads(linked.stdout)["data"]["repository"]["projectsV2"]["nodes"]
+    except KeyError, TypeError, ValueError:
+        nodes = []
+    open_linked = [node for node in nodes if not node.get("closed")]
+    if len(open_linked) == 1:
+        return int(open_linked[0]["number"])
+    listed = gh(["project", "list", "--owner", owner, "--limit", "200", "--format", "json"], check=False)
+    try:
+        projects = json.loads(listed.stdout).get("projects", [])
+    except ValueError:
+        projects = []
+    for project in projects:
+        if not project.get("closed") and project.get("title", "").strip().lower() == area.strip().lower():
+            return int(project["number"])
+    return None
+
+
+def add_to_board(repo_nwo: str, url: str, area: str, board: int | None = None) -> int | None:
+    """Put the issue at `url` on `board` (or `board_for`'s): every open issue sits on an active board. Returns the board, or
+    None after a visible warning when there is no board to put it on."""
+    number = board or board_for(repo_nwo, area)
+    if number is None:
+        warning(
+            f"{repo_nwo}: no open board linked to the repo or titled {area!r}: {url} is on no board (add it, or pass --project)"
+        )
+        return None
+    owner = repo_nwo.split("/", 1)[0]
+    added = gh(["project", "item-add", str(number), "--owner", owner, "--url", url], check=False)
+    if added.returncode != 0:
+        warning(f"{repo_nwo}: could not add {url} to board {number}: {added.stderr.strip() or 'no output'}")
+        return None
+    return number
+
+
 def ensure_labels(repo_nwo: str, names: list[str]) -> None:
     """Create any of `names` the repo doesn't have yet, with a stable colour. Never touches a
     label that already exists (its hand-tuned colour/description stay)."""

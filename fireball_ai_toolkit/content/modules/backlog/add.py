@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from ..common import cli
 from ..common.utils import success
-from .common import area_for_repo, create_issue, gh, nwo, resolve_repo, scrub, with_images
+from .common import add_to_board, area_for_repo, create_issue, gh, nwo, resolve_repo, scrub, with_images
 
 
 def _split(value: str) -> list[str]:
@@ -31,6 +31,9 @@ def _split(value: str) -> list[str]:
 @cli.option(
     "--label", "extra_labels", default="", help="Comma-separated nature labels (e.g. Regression, Usage Failure, UI)"
 )
+@cli.option(
+    "--project", "project", default=0, type=int, help="The board number to put it on (default: the repo's board)"
+)
 @cli.option("--web", is_flag=True, help="Open the browser create form instead of filing directly")
 def main(
     repo: str,
@@ -40,10 +43,11 @@ def main(
     images: str = "",
     areas: str = "",
     extra_labels: str = "",
+    project: int = 0,
     web: bool = False,
 ) -> None:
     """File the issue and print its URL. The native issue Type carries bug/feature/task; labels
-    are the repo's area plus any finer area / nature you pass."""
+    are the repo's area plus any finer area / nature you pass. The issue goes on the repo's board (`add_to_board`)."""
     target = resolve_repo(repo)
     repo_nwo = nwo(target)
     labels = list(dict.fromkeys([area_for_repo(target), *_split(areas), *_split(extra_labels)]))
@@ -54,7 +58,9 @@ def main(
 
     body = with_images(repo_nwo, scrub(body), images)
     url = create_issue(repo_nwo, title=title, body=body or title, issue_type=issue_type, labels=labels)
-    success(f"filed {repo_nwo} ({issue_type}) [{', '.join(labels)}]: {url}")
+    board = add_to_board(repo_nwo, url, area_for_repo(target), project or None)
+    on_board = f" on board {board}" if board else ""
+    success(f"filed {repo_nwo} ({issue_type}) [{', '.join(labels)}]{on_board}: {url}")
 
 
 if __name__ == "__main__":
