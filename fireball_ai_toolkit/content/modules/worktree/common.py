@@ -19,7 +19,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 PROTECTED_BRANCHES = ("development", "develop", "main", "master")
-DEFAULT_BASE = "development"
+DEFAULT_BASE = "development"  # preferred when the repo has no origin/HEAD to say otherwise
 REMOTE = "origin"
 BRANCH_PREFIX = "feature/"
 # Files whose presence in a worktree's git dir means a Git operation is half done.
@@ -295,6 +295,18 @@ def report(cwd: Path, child: Worktree) -> ChildReport:
     return r
 
 
+def default_base(parent: Path, remote: str = REMOTE) -> str:
+    """The branch children start from: the remote's default branch (``origin/HEAD``), else the first local one of
+    development, develop, main, master. A main-only repo gets ``main``."""
+    head = git(parent, "symbolic-ref", "--quiet", "--short", f"refs/remotes/{remote}/HEAD", check=False)
+    if head.startswith(f"{remote}/"):
+        return head[len(remote) + 1 :]
+    for name in (DEFAULT_BASE, *PROTECTED_BRANCHES):
+        if branch_exists(parent, name):
+            return name
+    raise WorktreeError("Can't tell the parent's base branch; pass --base.")
+
+
 # --- syncing the parent's development ------------------------------------------------------------------------------
 
 
@@ -338,8 +350,8 @@ def ignored_overwrites(worktree: Path, old: str, new: str) -> list[str]:
     return [line for line in result.stdout.splitlines() if line.strip()]
 
 
-def sync_development(parent: Path, base: str = DEFAULT_BASE, remote: str = REMOTE) -> SyncResult:
-    """Fast-forward the parent's ``base`` branch to ``remote``'s, never discarding local work:
+def sync_development(parent: Path, base: str | None = None, remote: str = REMOTE) -> SyncResult:
+    """Fast-forward the parent's ``base`` branch (default: ``default_base``) to ``remote``'s, never discarding local work:
 
     - refuses while a Git operation is in progress in the parent;
     - backs up local ``base`` commits the remote doesn't have to ``backup/<base>-<UTC time>`` before anything moves;
@@ -351,6 +363,7 @@ def sync_development(parent: Path, base: str = DEFAULT_BASE, remote: str = REMOT
     pending = in_progress(parent)
     if pending:
         raise WorktreeError(f"The parent has a {', '.join(pending)} in progress; finish or abort it first.")
+    base = base or default_base(parent, remote)
     if not branch_exists(parent, base):
         raise WorktreeError(f"The parent has no local '{base}' branch.")
     result = SyncResult(branch=base, before=git(parent, "rev-parse", base), after="")

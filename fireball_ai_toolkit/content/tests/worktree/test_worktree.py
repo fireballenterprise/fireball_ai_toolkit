@@ -303,3 +303,28 @@ def test_delete_needs_an_exact_registered_path(env):
     with pytest.raises(common.WorktreeError, match="No child worktree"):
         delete.delete(env["parent"], str(env["parent"]))
     assert child.exists()
+
+
+def test_a_main_only_repo_branches_from_main(tmp_path, monkeypatch):
+    for k, v in {
+        "GIT_AUTHOR_NAME": "t",
+        "GIT_AUTHOR_EMAIL": "t@t",
+        "GIT_COMMITTER_NAME": "t",
+        "GIT_COMMITTER_EMAIL": "t@t",
+    }.items():
+        monkeypatch.setenv(k, v)
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(tmp_path / "gitconfig"))
+    origin = tmp_path / "origin.git"
+    subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True)
+    seed = tmp_path / "seed"
+    subprocess.run(["git", "clone", "-q", str(origin), str(seed)], check=True)
+    sh(seed, "checkout", "-q", "-b", "main")
+    commit(seed, "README.md")
+    sh(seed, "push", "-q", "-u", "origin", "main")
+    parent = tmp_path / "orch"
+    subprocess.run(["git", "clone", "-q", str(origin), str(parent)], check=True)
+    monkeypatch.setattr(common, "pull_request", lambda _cwd, _branch: None)
+    assert common.default_base(parent) == "main"
+    out = create.create(parent, "x")
+    assert out["status"] == "created" and out["sync"]["branch"] == "main"
+    assert sh(Path(out["path"]), "rev-parse", "HEAD") == sh(parent, "rev-parse", "main")

@@ -20,8 +20,8 @@ def _run(context, verb, *pairs, flags=()):
 @task(
     help={"name": "what the work is called (feature/<name>)", "stash": "stash parent changes first", "json": "JSON out"}
 )
-def create(context, name, base="development", stash=False, path="", json=False):  # noqa: A002
-    """Sync the parent's development and create a feature branch in a child worktree"""
+def create(context, name, base="", stash=False, path="", json=False):  # noqa: A002
+    """Sync the parent's base branch and create a feature branch in a child worktree"""
     _run(
         context,
         "create",
@@ -44,7 +44,7 @@ def delete(context, path, yes=False, json=False):  # noqa: A002
     _run(context, "delete", ("path", path), flags=[f for f, on in (("yes", yes), ("json", json)) if on])
 
 
-@task(name="sync-development", help={"base": "branch to fast-forward", "json": "JSON out"})
-def sync_development(context, base="development", json=False):  # noqa: A002
-    """Fast-forward the parent's development; back up local commits first"""
+@task(help={"base": "branch to fast-forward", "json": "JSON out"})
+def sync_development(context, base="", json=False):  # noqa: A002
+    """Fast-forward the parent's base branch; back up local commits first"""
     _run(context, "sync_development", ("base", base), flags=["json"] if json else [])

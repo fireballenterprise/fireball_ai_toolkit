@@ -1,9 +1,9 @@
 """
-``worktree sync-development`` — fast-forward the parent's development to origin without discarding local work
+``worktree sync_development`` — fast-forward the parent's base branch (its default: development, or main) to origin without discarding local work
 (local commits are backed up first; diverged history, an operation in progress, or ignored files in the way stop it).
 
 Usage:
-    uv run --no-sync python -m modules.fireball_ai_toolkit.worktree.sync_development [--base development] [--json]
+    uv run --no-sync python -m modules.fireball_ai_toolkit.worktree.sync_development [--base <branch>] [--json]
 """
 
 from __future__ import annotations
@@ -17,9 +17,9 @@ from . import common
 
 
 @cli.command()
-@cli.option("--base", default=common.DEFAULT_BASE, help="The parent branch to fast-forward")
+@cli.option("--base", default=None, help="Branch to fast-forward (default: the repo's default branch)")
 @cli.option("--json", "as_json", is_flag=True, help="Print one JSON object (for the skills)")
-def main(base: str = common.DEFAULT_BASE, as_json: bool = False) -> None:
+def main(base: str | None = None, as_json: bool = False) -> None:
     """Fast-forward the parent's development; back up local commits first."""
     try:
         out = common.sync_development(common.parent_root(Path.cwd()), base)

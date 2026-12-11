@@ -1,5 +1,5 @@
 ---
-description: Use for starting new work in its own child git worktree — syncs the parent's development, creates feature/<name> in <repo>_worktrees/<name> beside the repo, and opens it in a new VS Code window. Equivalent to /worktree-create.
+description: Use for starting new work in its own child git worktree — syncs the parent's base branch, creates feature/<name> in <repo>_worktrees/<name> beside the repo, and opens it in a new VS Code window. Equivalent to /worktree-create.
 argument-hint: '<name>'
 hints:
 - new worktree
@@ -21,7 +21,7 @@ anything; the command does it all and has the safety checks.
    with a choice prompt: **Stash and Continue** (the stash is kept and reported, never popped) or **Stop**.
    Only on Stash, rerun the same command with `--stash`. Never stash without that answer.
 3. **`refused`** — show the `error` in one line and stop (name taken, a merge/rebase in progress, diverged
-   development, an ignored file in the way…). Don't work around it.
+   base branch, an ignored file in the way…). Don't work around it.
 4. **`created`** — then:
    - Open the window: `code -n "<workspace>"` (the `workspace` field: a `.code-workspace` file or the folder).
    - Report in a small table: Branch, Path, Workspace, plus the stash ref and any backup branch from `sync.notes`.
