@@ -144,6 +144,27 @@ def test_install_pinned_installs_defaults_and_uninstalls_old(monkeypatch, tmp_pa
     assert {home for _, home in calls} == {str(tmp_path / ".rust" / "rustup")}
 
 
+def test_install_pinned_carries_the_old_toolchains_targets(monkeypatch, tmp_path):
+    _pin(tmp_path)
+    _fake_install(tmp_path, "1.98.0-aarch64-apple-darwin")
+    targets = {
+        "1.98.0-aarch64-apple-darwin": "aarch64-apple-darwin\naarch64-apple-ios\nx86_64-apple-darwin\n",
+        "1.99.1": "aarch64-apple-darwin\n",
+    }
+    calls = []
+
+    def fake_run(cmd, **kwargs):
+        calls.append(cmd[1:])
+        out = targets.get(cmd[-1], "") if cmd[1:4] == ["target", "list", "--installed"] else ""
+        return subprocess.CompletedProcess(cmd, 0, stdout=out)
+
+    monkeypatch.setattr(rust.subprocess, "run", fake_run)
+    assert rust.install_pinned(tmp_path, "1.99.1")
+    add = ["target", "add", "--toolchain", "1.99.1", "aarch64-apple-ios", "x86_64-apple-darwin"]
+    assert add in calls
+    assert calls.index(add) < calls.index(["toolchain", "uninstall", "1.98.0-aarch64-apple-darwin"])
+
+
 def test_install_pinned_stops_when_bootstrap_fails(monkeypatch, tmp_path):
     monkeypatch.setattr(rust, "bootstrap_rustup", lambda _p: False)
     assert rust.install_pinned(tmp_path, "1.99.1") is False
