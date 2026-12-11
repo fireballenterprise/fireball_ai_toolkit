@@ -149,6 +149,20 @@ def superseded(repo_path: Path, version: str) -> list[str]:
     return [t for t in installed_toolchains(repo_path) if not t.startswith(f"{version}-")]
 
 
+def installed_targets(repo_path: Path, toolchain: str) -> list[str]:
+    """The targets an installed toolchain (a pin or a rustup name) has; empty when rustup can't say."""
+    rustup = rust_dirs(repo_path)[1] / "bin" / f"rustup{EXE}"
+    done = subprocess.run(
+        [str(rustup), "target", "list", "--installed", "--toolchain", toolchain],
+        env=local_env(repo_path),
+        cwd=repo_path,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return [t.strip() for t in (done.stdout or "").splitlines() if t.strip()] if done.returncode == 0 else []
+
+
 def bootstrap_rustup(repo_path: Path) -> bool:
     """Download rustup-init and install rustup (no toolchain) into ``.rust/``. No profile edits, no sudo."""
     rustup_home, cargo_home = rust_dirs(repo_path)
@@ -196,6 +210,16 @@ def install_pinned(repo_path: Path, version: str) -> bool:
     for step in steps:
         if subprocess.run(step, env=env, cwd=repo_path, check=False).returncode != 0:
             warning(f"`{' '.join(step[1:])}` failed")
+            return False
+    # The old toolchain's cross targets (Apple, Android, wasm, Windows) come along: a new pin installed with only the host
+    # target failed every iOS/simulator build until each was re-added by hand (2026-12-10, Rust 1.100.1).
+    carried = sorted({t for old in superseded(repo_path, version) for t in installed_targets(repo_path, old)})
+    missing = [t for t in carried if t not in installed_targets(repo_path, version)]
+    if missing:
+        info(f"Adding the previous toolchain's targets: {', '.join(missing)}")
+        add = [str(rustup), "target", "add", "--toolchain", version, *missing]
+        if subprocess.run(add, env=env, cwd=repo_path, check=False).returncode != 0:
+            warning(f"`{' '.join(add[1:])}` failed")
             return False
     for old in superseded(repo_path, version):
         info(f"Removing superseded Rust toolchain {old}")
