@@ -1,4 +1,19 @@
 # Changelog
+## 2.5.0
+**Parent/child git worktrees: `/worktree-create`, `/worktree-list`, `/worktree-delete`, `/worktree-cleanup`.**
+
+Why: several pieces of work (and several AI chats) at once need their own folders and branches, without risking the parent's
+uncommitted work or deleting anything unmerged.
+
+- New module `worktree` + `invoke worktree.{create,list,delete,sync-development}`: children live beside the parent in
+  `<repo>_worktrees/<name>` on `feature/<name>`. `create` syncs development first (local commits backed up to
+  `backup/development-<UTC>`, fast-forward only, no ignored-file overwrites), asks before stashing parent changes (stash kept and
+  reported) and validates the child's workspace. `delete` removes only a clean child whose local HEAD is a merged PR's head, never
+  the current worktree, a protected branch or a remote branch.
+- New skills call those commands; they open the child with `code -n`, ask the person to close a child's window before deleting
+  it, and say to start a new chat in the child's window.
+- New instructions `worktrees.md`; focused tests in `tests/worktree/` (collisions, operations in progress, ignored files,
+  divergence backup, stash kept, dirty/unmerged/moved/current/protected refusals).
 ## 2.4.5
 **Company-specific rules leave the toolkit: it stays a generic, public toolkit any org can use.**
 
