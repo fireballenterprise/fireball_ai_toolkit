@@ -1,5 +1,5 @@
 """
-``worktree create`` — sync the parent's development, then make a feature branch in its own child worktree.
+``worktree create`` — sync the parent's base branch (its default, e.g. development or main), then make a feature branch in its own child worktree.
 
 Steps, each one a hard stop when it fails (nothing half made is left behind):
 
@@ -29,7 +29,7 @@ from . import common
 NEEDS_STASH = 3
 
 
-def create(cwd: Path, name: str, base: str = common.DEFAULT_BASE, stash: bool = False, path: str | None = None) -> dict:
+def create(cwd: Path, name: str, base: str | None = None, stash: bool = False, path: str | None = None) -> dict:
     """Make the child; return ``{status, branch, path, workspace, stash, sync}`` (``status: needs_stash`` with
     ``changes`` when the parent is dirty and ``stash`` is False). Raises WorktreeError on any refusal."""
     parent = common.parent_root(cwd)
@@ -60,6 +60,7 @@ def create(cwd: Path, name: str, base: str = common.DEFAULT_BASE, stash: bool = 
     if dirty:
         stash_ref = common.stash_parent(parent, branch)
 
+    base = base or common.default_base(parent)
     try:
         synced = common.sync_development(parent, base)
     except common.WorktreeError as e:
@@ -86,12 +87,12 @@ def create(cwd: Path, name: str, base: str = common.DEFAULT_BASE, stash: bool = 
 
 @cli.command()
 @cli.option("--name", required=True, help="What the work is called; becomes feature/<name> and the folder name")
-@cli.option("--base", default=common.DEFAULT_BASE, help="The parent branch to sync and branch from")
+@cli.option("--base", default=None, help="Branch to sync and start from (default: the repo's default branch)")
 @cli.option("--stash", is_flag=True, help="Stash the parent's changes first (only after the person agreed)")
 @cli.option("--path", default=None, help="Child folder (default: beside the parent, <repo>_worktrees/<name>)")
 @cli.option("--json", "as_json", is_flag=True, help="Print one JSON object (for the skills)")
 def main(
-    name: str, base: str = common.DEFAULT_BASE, stash: bool = False, path: str | None = None, as_json: bool = False
+    name: str, base: str | None = None, stash: bool = False, path: str | None = None, as_json: bool = False
 ) -> None:
     """Sync the parent's development and create a feature branch in a child worktree."""
     try:

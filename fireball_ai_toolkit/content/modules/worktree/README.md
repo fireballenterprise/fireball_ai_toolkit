@@ -10,7 +10,7 @@ Rules: `.fireball_ai_toolkit/instructions/worktrees.md`.
 | `create.py` | `worktree.create` — sync the parent, make the branch + child, validate its workspace |
 | `list.py` | `worktree.list` — each child's branch, PR state, cleanliness, eligibility |
 | `delete.py` | `worktree.delete` — recheck, remove one eligible child + its local branch |
-| `sync_development.py` | `worktree.sync-development` — fast-forward the parent, back up local commits |
+| `sync_development.py` | `worktree.sync_development` — fast-forward the parent, back up local commits |
 | `common.py` | all the git + safety logic: in-progress guard, collisions, stash, backup, ignored-file guard, eligibility |
 
 Every command takes `--json` for the skills. `create` exits 3 with `needs_stash` when the parent is dirty

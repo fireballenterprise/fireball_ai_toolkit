@@ -1,5 +1,9 @@
 # Changelog
-## 2.5.0
+## 2.4.9
+**Worktrees start from the repo's default branch** (`origin/HEAD`: development, or main in a main-only repo) instead of always
+`development`; `--base` still overrides. The task is `invoke worktree.sync_development`.
+
+## 2.4.8
 **Parent/child git worktrees: `/worktree-create`, `/worktree-list`, `/worktree-delete`, `/worktree-cleanup`.**
 
 Why: several pieces of work (and several AI chats) at once need their own folders and branches, without risking the parent's

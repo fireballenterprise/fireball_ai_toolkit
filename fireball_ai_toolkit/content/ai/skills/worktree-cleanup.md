@@ -1,5 +1,5 @@
 ---
-description: Use after pull requests merge to tidy up child git worktrees — syncs the parent's development, then removes every clean child whose local HEAD is a merged PR's head (after confirming the paths and closing their windows). Equivalent to /worktree-cleanup.
+description: Use after pull requests merge to tidy up child git worktrees — syncs the parent's base branch, then removes every clean child whose local HEAD is a merged PR's head (after confirming the paths and closing their windows). Equivalent to /worktree-cleanup.
 argument-hint: ''
 hints:
 - clean up worktrees
@@ -11,7 +11,7 @@ instructions:
 
 !`uv run --no-sync python -m modules.fireball_ai_toolkit.worktree.sync_development --json`
 
-1. **Sync** — the command above fast-forwarded the parent's development. `refused`: show the `error` and
+1. **Sync** — the command above fast-forwarded the parent's base branch. `refused`: show the `error` and
    stop. Otherwise show its `notes` (a backup branch, if one was made) in one line.
 2. **List** — run `uv run --no-sync python -m modules.fireball_ai_toolkit.worktree.list --json`. Keep only
    `eligible: true` children. None: say so (and show why the others stay, one line each) and stop.
