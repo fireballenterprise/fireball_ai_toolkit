@@ -269,13 +269,32 @@ def local_layer_name(repo_root: Path) -> str:
     sibling of ``.fireball_ai_toolkit/``, never nested inside it.
 
     The repo's folder name (``.fireball_ai_vault/`` for a checkout named ``fireball_ai_vault``)
-    when that dir exists. Falls back to the stable literal ``"local"`` when there is no local dir
-    yet (must be deterministic: ``check`` renders in a temp mirror and has to match what ``apply``
-    wrote).
+    when that dir exists; in a linked worktree (``fireball_orchestrator_review5``) the main
+    checkout's name, which the dir is named after. Falls back to the stable literal ``"local"``
+    when there is no local dir yet (must be deterministic: ``check`` renders in a temp mirror and
+    has to match what ``apply`` wrote).
     """
-    if (repo_root / f".{repo_root.name}").is_dir():
-        return repo_root.name
+    for name in (repo_root.name, _main_checkout_name(repo_root)):
+        if name and (repo_root / f".{name}").is_dir():
+            return name
     return "local"
+
+
+def _main_checkout_name(repo_root: Path) -> str | None:
+    """A linked worktree's main checkout folder name, read from its ``.git`` file
+    (``gitdir: <main>/.git/worktrees/<name>``); None for a main checkout or anything else."""
+    marker = repo_root / ".git"
+    if not marker.is_file():
+        return None
+    text = marker.read_text(encoding="utf-8").strip()
+    if not text.startswith("gitdir:"):
+        return None
+    gitdir = Path(text.split(":", 1)[1].strip())
+    if not gitdir.is_absolute():
+        gitdir = (repo_root / gitdir).resolve()
+    if gitdir.parent.name != "worktrees" or gitdir.parent.parent.name != ".git":
+        return None
+    return gitdir.parent.parent.parent.name
 
 
 @dataclass(frozen=True)

@@ -1,4 +1,9 @@
 # Changelog
+## 2.4.10
+**A worktree keeps the repo's own layer:** `local_layer_name` also tries the main checkout's name (from the worktree's `.git`
+file), so `apply` in `fireball_orchestrator_review5` renders `.fireball_orchestrator/`'s skills instead of deleting them, and
+`invoke test`'s drift gate passes in worktrees.
+
 ## 2.4.9
 **Worktrees start from the repo's default branch** (`origin/HEAD`: development, or main in a main-only repo) instead of always
 `development`; `--base` still overrides. The task is `invoke worktree.sync_development`.
