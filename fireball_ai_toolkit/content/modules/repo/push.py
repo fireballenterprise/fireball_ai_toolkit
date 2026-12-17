@@ -7,6 +7,7 @@ from datetime import datetime
 from pathlib import Path
 
 from ..common import cli as click
+from ..common.git_stash import NOTHING_STASHED, stash_push, stash_ref
 from ..common.utils import error, success, warning
 from ..setup.properties import get_icloud_path, get_repo_local, is_icloud_enabled
 
@@ -89,10 +90,10 @@ def _resolve_conflicts(repo_path: Path, porcelain_output: str) -> None:
             subprocess.run(["git", "add", filepath], cwd=repo_path, check=False, capture_output=True)
 
 
-def _stash_pop_with_lfs_recovery(repo_path: Path) -> None:
+def _stash_pop_with_lfs_recovery(repo_path: Path, commit: str) -> None:
     """Pop the stash, recovering automatically from LFS pointer conflicts."""
     pop_result = subprocess.run(
-        ["git", "stash", "pop"],
+        ["git", "stash", "pop", stash_ref(repo_path, commit)],
         cwd=repo_path,
         capture_output=True,
         text=True,
@@ -113,7 +114,7 @@ def _stash_pop_with_lfs_recovery(repo_path: Path) -> None:
             subprocess.run(["git", "checkout", "HEAD", "--", stripped], cwd=repo_path, capture_output=True, check=False)
 
     retry_result = subprocess.run(
-        ["git", "stash", "pop"],
+        ["git", "stash", "pop", stash_ref(repo_path, commit)],
         cwd=repo_path,
         capture_output=True,
         text=True,
@@ -123,7 +124,7 @@ def _stash_pop_with_lfs_recovery(repo_path: Path) -> None:
         error(f"Failed to restore stash after LFS fix:\n{retry_result.stderr}", exit_code=1)
 
 
-def _git_pull(repo_path: Path, stashed: bool) -> None:
+def _git_pull(repo_path: Path, stashed: str) -> None:
     """Pull from remote, falling back to rebase on diverging branches."""
     pull_result = subprocess.run(["git", "pull"], cwd=repo_path, capture_output=True, text=True, check=False)
     if pull_result.returncode == 0:
@@ -139,7 +140,7 @@ def _git_pull(repo_path: Path, stashed: bool) -> None:
         if rebase_result.returncode != 0:
             if stashed:
                 click.echo("⚠️  Restoring stash before exiting...")
-                subprocess.run(["git", "stash", "pop"], cwd=repo_path, check=False)
+                subprocess.run(["git", "stash", "pop", stash_ref(repo_path, stashed)], cwd=repo_path, check=False)
             error(
                 f"Git pull --rebase failed:\n{rebase_result.stdout}\n{rebase_result.stderr}",
                 exit_code=1,
@@ -148,7 +149,7 @@ def _git_pull(repo_path: Path, stashed: bool) -> None:
     else:
         if stashed:
             click.echo("⚠️  Restoring stash before exiting...")
-            subprocess.run(["git", "stash", "pop"], cwd=repo_path, check=False)
+            subprocess.run(["git", "stash", "pop", stash_ref(repo_path, stashed)], cwd=repo_path, check=False)
         error(f"Git pull failed. Stopping.\n{pull_result.stdout}\n{pull_result.stderr}", exit_code=1)
 
 
@@ -167,21 +168,20 @@ def push_git(repo_path: Path, timestamp: str) -> None:
         ["git", "status", "--porcelain"], cwd=repo_path, capture_output=True, text=True, check=True
     )
 
-    stashed = False
+    stashed = ""  # the stash's commit, once one is made
     if status_result.stdout.strip():
         click.echo("📦 Stashing local changes before pull...")
         # Exclude screenshots/latest.png (temp view file) to avoid LFS pointer issues
-        stash_result = subprocess.run(
-            ["git", "stash", "push", "-u", "-m", "auto-stash before push", "--", ".", ":!screenshots/latest.png"],
-            cwd=repo_path,
-            capture_output=True,
-            text=True,
-            check=False,
+        stash_result, made = stash_push(
+            repo_path, "-u", "-m", "auto-stash before push", "--", ".", ":!screenshots/latest.png"
         )
         if stash_result.returncode != 0:
             error(f"Failed to stash changes:\n{stash_result.stderr}", exit_code=1)
-        success("Changes stashed")
-        stashed = True
+        if made:
+            success("Changes stashed")
+            stashed = made
+        else:
+            warning(NOTHING_STASHED)
     else:
         success("Working directory is clean")
 
@@ -194,7 +194,7 @@ def push_git(repo_path: Path, timestamp: str) -> None:
     if stashed:
         click.echo()
         click.echo("📂 Restoring stashed changes...")
-        _stash_pop_with_lfs_recovery(repo_path)
+        _stash_pop_with_lfs_recovery(repo_path, stashed)
         success("Stash restored")
 
     click.echo()
@@ -215,9 +215,15 @@ def push_git(repo_path: Path, timestamp: str) -> None:
         # Stage all changes
         subprocess.run(["git", "add", "."], cwd=repo_path, check=True)
 
-        # Commit with timestamp
-        commit_message = f"Push repository: Automated commit {timestamp}"
-        subprocess.run(["git", "commit", "-m", commit_message], cwd=repo_path, check=True)
+        # Commit with timestamp, when anything was staged: a dirty submodule's own work lists as a change but stages nothing
+        staged = subprocess.run(["git", "diff", "--cached", "--quiet"], cwd=repo_path, check=False).returncode != 0
+        if staged:
+            commit_message = f"Push repository: Automated commit {timestamp}"
+            subprocess.run(["git", "commit", "-m", commit_message], cwd=repo_path, check=True)
+        else:
+            warning(
+                "Nothing to commit: the only changes can't be staged here (a dirty submodule commits in its own repo)"
+            )
     else:
         success("No local changes to commit")
 

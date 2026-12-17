@@ -12,6 +12,7 @@ from datetime import datetime
 from pathlib import Path
 
 from ..common import cli as click
+from ..common.git_stash import NOTHING_STASHED, stash_push, stash_ref
 from ..common.utils import error, success, warning
 from ..setup.properties import get_repo_local
 
@@ -115,43 +116,43 @@ def _abort_merge(repo_path: Path) -> None:
     _run_git(["merge", "--abort"], repo_path, check=False)
 
 
-def _stash_if_needed(repo_path: Path) -> bool:
-    """Stash local changes if the working tree is dirty."""
+def _stash_if_needed(repo_path: Path) -> str:
+    """Stash local changes if the working tree is dirty; the stash's commit, "" when nothing was stashed."""
     click.echo("🔍 Checking working directory status...")
     result = _run_git(["status", "--porcelain"], repo_path, check=False)
 
     if not result.stdout.strip():
         success("Working directory is clean")
         click.echo()
-        return False
+        return ""
 
     click.echo("⚠️  Uncommitted changes detected — stashing...")
-    stash_result = _run_git(
-        ["stash", "push", "--include-untracked", "-m", "auto-stash before sync"],
-        repo_path,
-        check=False,
-    )
+    stash_result, made = stash_push(repo_path, "--include-untracked", "-m", "auto-stash before sync")
     if stash_result.returncode != 0:
         click.echo(stash_result.stderr.strip())
         error("Failed to stash changes.", exit_code=1)
+    if not made:
+        warning(NOTHING_STASHED)
+        click.echo()
+        return ""
 
     success("Changes stashed")
     click.echo()
-    return True
+    return made
 
 
-def _restore_stash(repo_path: Path, *, on_failure: str) -> bool:
+def _restore_stash(repo_path: Path, commit: str, *, on_failure: str) -> bool:
     """Restore stashed changes and report outcome."""
-    pop_result = _run_git(["stash", "pop"], repo_path, check=False)
+    pop_result = _run_git(["stash", "pop", stash_ref(repo_path, commit)], repo_path, check=False)
     if pop_result.returncode != 0:
         click.echo(pop_result.stderr.strip())
-        warning(on_failure)
+        warning(on_failure.format(ref=stash_ref(repo_path, commit)))  # our entry, never stash@{0}
         return False
     success("Stashed changes restored")
     return True
 
 
-def _pull_with_conflict_resolution(repo_path: Path, stashed: bool) -> bool:
+def _pull_with_conflict_resolution(repo_path: Path, stashed: str) -> bool:
     """Pull from remote with automatic conflict resolution.
 
     Returns True if pull succeeded (with or without conflicts resolved),
@@ -187,7 +188,8 @@ def _pull_with_conflict_resolution(repo_path: Path, stashed: bool) -> bool:
                 if stashed:
                     _restore_stash(
                         repo_path,
-                        on_failure="Stash pop failed — your changes are still in the stash. Run: git stash pop",
+                        stashed,
+                        on_failure="Stash pop failed — your changes are still in the stash. Run: git stash pop {ref}",
                     )
                 error("Pull failed due to unresolved conflicts. Manual intervention required.", exit_code=1)
 
@@ -198,7 +200,8 @@ def _pull_with_conflict_resolution(repo_path: Path, stashed: bool) -> bool:
                 if stashed:
                     _restore_stash(
                         repo_path,
-                        on_failure="Stash pop failed — your changes are still in the stash. Run: git stash pop",
+                        stashed,
+                        on_failure="Stash pop failed — your changes are still in the stash. Run: git stash pop {ref}",
                     )
                 error("Failed to continue rebase after conflict resolution.", exit_code=1)
 
@@ -210,7 +213,8 @@ def _pull_with_conflict_resolution(repo_path: Path, stashed: bool) -> bool:
         if stashed:
             _restore_stash(
                 repo_path,
-                on_failure="Stash pop failed — your changes are still in the stash. Run: git stash pop",
+                stashed,
+                on_failure="Stash pop failed — your changes are still in the stash. Run: git stash pop {ref}",
             )
         error(f"Git pull --rebase failed:\n{rebase_result.stderr}", exit_code=1)
 
@@ -218,7 +222,8 @@ def _pull_with_conflict_resolution(repo_path: Path, stashed: bool) -> bool:
     if stashed:
         _restore_stash(
             repo_path,
-            on_failure="Stash pop failed — your changes are still in the stash. Run: git stash pop",
+            stashed,
+            on_failure="Stash pop failed — your changes are still in the stash. Run: git stash pop {ref}",
         )
     error(f"Git pull failed:\n{pull_result.stderr}", exit_code=1)
     return False
@@ -358,7 +363,8 @@ def main(no_confirm: bool, no_tests: bool) -> None:
         click.echo("📦 Restoring stashed changes...")
         if not _restore_stash(
             repo_path,
-            on_failure="Stash pop failed — your changes are still in the stash. Run: git stash pop",
+            stashed,
+            on_failure="Stash pop failed — your changes are still in the stash. Run: git stash pop {ref}",
         ):
             error("Failed to restore stashed changes", exit_code=1)
 

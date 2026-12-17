@@ -42,7 +42,8 @@ def dirty_repo(tmp_path, monkeypatch):
     ids=["sync", "pull", "rebase"],
 )
 def test_the_auto_stash_keeps_ignored_files(dirty_repo, stash):
-    assert stash(dirty_repo) is True
+    made = stash(dirty_repo)
+    assert made and made == _git(dirty_repo, "rev-parse", "refs/stash").strip()  # the stash's commit
     # Tracked and untracked changes went into the stash ...
     assert (dirty_repo / "tracked.txt").read_text() == "one\n"
     assert not (dirty_repo / "new.txt").exists()
@@ -55,7 +56,11 @@ def test_the_auto_stash_keeps_ignored_files(dirty_repo, stash):
 
 def test_no_repo_command_stashes_ignored_files():
     """`git stash --all` / `-a` stashes ignored files too: no repo command may pass it."""
-    folder = Path(sync.__file__).parent
-    for path in sorted(folder.glob("*.py")):
-        for call in re.findall(r"\[[^\]]*\"stash\"[^\]]*\]", path.read_text(), flags=re.S):
+    modules = Path(sync.__file__).parent.parent
+    for path in sorted([*modules.glob("repo/*.py"), *modules.glob("worktree/*.py")]):
+        text = path.read_text()
+        calls = re.findall(r"\[[^\]]*\"stash\"[^\]]*\]", text, flags=re.S) + re.findall(
+            r"stash_push\([^)]*\)", text, flags=re.S
+        )
+        for call in calls:
             assert not re.search(r"\"(--all|-a)\"", call), f"{path.name}: {call}"

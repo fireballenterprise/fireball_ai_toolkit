@@ -138,6 +138,27 @@ def test_create_stash_keeps_and_reports_the_stash(env):
     assert "new.txt" in sh(env["parent"], "show", "--name-only", "--format=", "stash@{0}^3")  # …and kept there
 
 
+def test_create_stash_reports_none_when_git_saved_nothing(env, tmp_path):
+    """Only a dirty submodule: git saves no stash, so an older one is never reported as the parent's (fireball_ai_toolkit#136)."""
+    parent = env["parent"]
+    sub = tmp_path / "sub"
+    sub.mkdir()
+    sh(sub, "init", "-q")
+    sh(sub, "-c", "user.email=t@e", "-c", "user.name=T", "commit", "-q", "--allow-empty", "-m", "i")
+    sh(parent, "-c", "protocol.file.allow=always", "submodule", "add", "-q", str(sub), "sub")
+    sh(parent, "commit", "-q", "-m", "add sub")
+    sh(parent, "push", "-q", "origin", "HEAD")
+    (parent / "README.md").write_text("older work")
+    sh(parent, "stash", "push", "-m", "older work")
+    older = sh(parent, "rev-parse", "stash@{0}")
+    (parent / "sub" / "inside.txt").write_text("dirty inside the submodule")
+    out = create.create(parent, "x", stash=True)
+    assert out["status"] == "created"
+    assert out["stash"] is None
+    assert any("Nothing was stashed" in note for note in out["sync"]["notes"])
+    assert sh(parent, "rev-parse", "stash@{0}") == older
+
+
 def test_create_reports_the_stash_when_sync_then_fails(env):
     commit(env["parent"], "local.txt")
     commit(env["other"], "remote.txt")

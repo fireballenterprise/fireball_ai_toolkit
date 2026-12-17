@@ -10,6 +10,7 @@ from datetime import datetime
 from pathlib import Path
 
 from ..common import cli as click
+from ..common.git_stash import NOTHING_STASHED, stash_push, stash_ref
 from ..common.utils import error, success, warning
 from ..setup.properties import get_repo_local
 
@@ -27,25 +28,22 @@ def _run_tests(repo_path: Path) -> None:
     success("Tests passed!")
 
 
-def _stash_if_needed(repo_path: Path) -> bool:
-    """Stash local changes before pulling, if any exist."""
+def _stash_if_needed(repo_path: Path) -> str:
+    """Stash local changes before pulling, if any exist; the stash's commit, "" when nothing was stashed."""
     click.echo("🔍 Checking working directory status...")
     status = subprocess.run(["git", "status", "--porcelain"], cwd=repo_path, capture_output=True, text=True, check=True)
     if not status.stdout.strip():
-        return False
+        return ""
 
     click.echo("📦 Stashing local changes before pull...")
-    stash_result = subprocess.run(
-        ["git", "stash", "push", "-u", "-m", "auto-stash before push"],
-        cwd=repo_path,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    stash_result, made = stash_push(repo_path, "-u", "-m", "auto-stash before push")
     if stash_result.returncode != 0:
         error(f"Failed to stash changes:\n{stash_result.stderr}")
+    if not made:
+        warning(NOTHING_STASHED)
+        return ""
     success("Changes stashed")
-    return True
+    return made
 
 
 def _current_branch(repo_path: Path) -> str:
@@ -68,7 +66,7 @@ def _remote_branch_exists(repo_path: Path, branch: str) -> bool:
     return result.returncode == 0
 
 
-def _pull_rebase(repo_path: Path, branch: str, stashed: bool) -> None:
+def _pull_rebase(repo_path: Path, branch: str, stashed: str) -> None:
     """Pull latest changes from remote, rebasing local work on top."""
     click.echo()
     if not _remote_branch_exists(repo_path, branch):
@@ -82,16 +80,16 @@ def _pull_rebase(repo_path: Path, branch: str, stashed: bool) -> None:
     if result.returncode != 0:
         if stashed:
             click.echo("⚠️  Restoring stash before exiting...")
-            subprocess.run(["git", "stash", "pop"], cwd=repo_path, check=False)
+            subprocess.run(["git", "stash", "pop", stash_ref(repo_path, stashed)], cwd=repo_path, check=False)
         error(f"Git pull failed. Stopping.\n{result.stdout}\n{result.stderr}")
     success("Pull completed")
 
 
-def _restore_stash(repo_path: Path) -> None:
+def _restore_stash(repo_path: Path, commit: str) -> None:
     """Restore previously stashed changes."""
     click.echo()
     click.echo("📂 Restoring stashed changes...")
-    subprocess.run(["git", "stash", "pop"], cwd=repo_path, check=False)
+    subprocess.run(["git", "stash", "pop", stash_ref(repo_path, commit)], cwd=repo_path, check=False)
     success("Stash restored")
 
 
@@ -139,7 +137,7 @@ def main(confirm: bool = True) -> None:
     _pull_rebase(repo_path, branch, stashed)
 
     if stashed:
-        _restore_stash(repo_path)
+        _restore_stash(repo_path, stashed)
 
     _commit_and_push(repo_path, branch, timestamp)
 

@@ -3,6 +3,7 @@
 import subprocess
 
 from ..common import cli as click
+from ..common.git_stash import NOTHING_STASHED, stash_push, stash_ref
 from ..common.utils import error, success, warning
 from ..setup.properties import get_icloud_path, get_repo_local, is_icloud_enabled
 
@@ -14,10 +15,10 @@ def _decode_output(output: bytes | None) -> str:
     return output.decode("utf-8", errors="replace")
 
 
-def _restore_stash(repo_path, *, on_failure: str) -> bool:
+def _restore_stash(repo_path, commit: str, *, on_failure: str) -> bool:
     """Restore stashed changes and report outcome."""
     pop_result = subprocess.run(
-        ["git", "stash", "pop"],
+        ["git", "stash", "pop", stash_ref(repo_path, commit)],
         cwd=repo_path,
         capture_output=True,
         text=True,
@@ -25,14 +26,14 @@ def _restore_stash(repo_path, *, on_failure: str) -> bool:
     )
     if pop_result.returncode != 0:
         click.echo(pop_result.stderr.strip())
-        warning(on_failure)
+        warning(on_failure.format(ref=stash_ref(repo_path, commit)))  # our entry, never stash@{0}
         return False
     success("Stashed changes restored")
     return True
 
 
-def _stash_if_needed(repo_path) -> bool:
-    """Stash local changes if the working tree is dirty."""
+def _stash_if_needed(repo_path) -> str:
+    """Stash local changes if the working tree is dirty; the stash's commit, "" when nothing was stashed."""
     click.echo("🔍 Checking working directory status...")
     result = subprocess.run(
         ["git", "status", "--porcelain"],
@@ -45,23 +46,21 @@ def _stash_if_needed(repo_path) -> bool:
     if not result.stdout.strip():
         success("Working directory is clean")
         click.echo()
-        return False
+        return ""
 
     click.echo("⚠️  Uncommitted changes detected — stashing...")
-    stash_result = subprocess.run(
-        ["git", "stash", "push", "--include-untracked", "-m", "auto-stash before pull"],
-        cwd=repo_path,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    stash_result, made = stash_push(repo_path, "--include-untracked", "-m", "auto-stash before pull")
     if stash_result.returncode != 0:
         click.echo(stash_result.stderr.strip())
         error("Failed to stash changes.", exit_code=1)
+    if not made:
+        warning(NOTHING_STASHED)
+        click.echo()
+        return ""
 
     success("Changes stashed")
     click.echo()
-    return True
+    return made
 
 
 def _sync_from_icloud(repo_path, icloud_path) -> None:
@@ -181,7 +180,8 @@ def main() -> None:
             click.echo("📦 Restoring stashed changes after pull failure...")
             _restore_stash(
                 repo_path,
-                on_failure="Stash pop failed — your changes are still in the stash. Run: git stash pop",
+                stashed,
+                on_failure="Stash pop failed — your changes are still in the stash. Run: git stash pop {ref}",
             )
         error("Git pull failed. Check network or merge conflicts.", exit_code=1)
 
@@ -196,7 +196,8 @@ def main() -> None:
         click.echo("📦 Restoring stashed changes...")
         _restore_stash(
             repo_path,
-            on_failure="Stash pop failed — your changes are still in the stash. Run: git stash pop",
+            stashed,
+            on_failure="Stash pop failed — your changes are still in the stash. Run: git stash pop {ref}",
         )
 
     click.echo()
