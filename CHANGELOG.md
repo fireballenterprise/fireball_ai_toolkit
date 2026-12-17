@@ -1,4 +1,9 @@
 # Changelog
+## 2.4.13
+**`/sync`, `/pull` and `/rebase` leave ignored files alone** (fireball_ai_toolkit#129): their auto-stash is
+`git stash push --include-untracked`, never `--all`, which stashed and deleted `.venv`, `tmp/` keys, `.rust` and caches mid-sync
+(minutes of hashing gigabytes). Tracked and untracked changes are stashed and restored as before.
+
 ## 2.4.10
 **A worktree keeps the repo's own layer:** `local_layer_name` also tries the main checkout's name (from the worktree's `.git`
 file), so `apply` in `fireball_orchestrator_review5` renders `.fireball_orchestrator/`'s skills instead of deleting them, and
