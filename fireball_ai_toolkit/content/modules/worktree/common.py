@@ -18,6 +18,8 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 
+from ..common.git_stash import stash_push
+
 PROTECTED_BRANCHES = ("development", "develop", "main", "master")
 DEFAULT_BASE = "development"  # preferred when the repo has no origin/HEAD to say otherwise
 REMOTE = "origin"
@@ -463,6 +465,11 @@ def workspace_for(child: Path) -> Path:
 
 
 def stash_parent(parent: Path, label: str) -> str:
-    """Stash the parent's tracked and untracked changes (kept, never popped) and return the stash's commit."""
-    git(parent, "stash", "push", "--include-untracked", "--message", f"worktree-create {label} {_now()}")
-    return git(parent, "rev-parse", "stash@{0}")
+    """Stash the parent's tracked and untracked changes (kept, never popped) and return the stash's commit.
+
+    "" when git saved nothing (a dirty submodule alone): ``stash@{0}`` is then an older, unrelated stash.
+    """
+    result, made = stash_push(parent, "--include-untracked", "--message", f"worktree-create {label} {_now()}")
+    if result.returncode != 0:
+        raise WorktreeError((result.stderr or result.stdout).strip() or "git stash push failed")
+    return made

@@ -3,6 +3,7 @@
 import subprocess
 
 from ..common import cli as click
+from ..common.git_stash import NOTHING_STASHED, stash_push
 from ..common.utils import error, success, warning
 from ..setup.properties import get_icloud_path, get_repo_local, is_icloud_enabled
 
@@ -48,16 +49,14 @@ def _stash_if_needed(repo_path) -> bool:
         return False
 
     click.echo("⚠️  Uncommitted changes detected — stashing...")
-    stash_result = subprocess.run(
-        ["git", "stash", "push", "--include-untracked", "-m", "auto-stash before pull"],
-        cwd=repo_path,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    stash_result, made = stash_push(repo_path, "--include-untracked", "-m", "auto-stash before pull")
     if stash_result.returncode != 0:
         click.echo(stash_result.stderr.strip())
         error("Failed to stash changes.", exit_code=1)
+    if not made:
+        warning(NOTHING_STASHED)
+        click.echo()
+        return False
 
     success("Changes stashed")
     click.echo()

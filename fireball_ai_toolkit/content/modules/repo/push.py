@@ -7,6 +7,7 @@ from datetime import datetime
 from pathlib import Path
 
 from ..common import cli as click
+from ..common.git_stash import NOTHING_STASHED, stash_push
 from ..common.utils import error, success, warning
 from ..setup.properties import get_icloud_path, get_repo_local, is_icloud_enabled
 
@@ -171,17 +172,16 @@ def push_git(repo_path: Path, timestamp: str) -> None:
     if status_result.stdout.strip():
         click.echo("📦 Stashing local changes before pull...")
         # Exclude screenshots/latest.png (temp view file) to avoid LFS pointer issues
-        stash_result = subprocess.run(
-            ["git", "stash", "push", "-u", "-m", "auto-stash before push", "--", ".", ":!screenshots/latest.png"],
-            cwd=repo_path,
-            capture_output=True,
-            text=True,
-            check=False,
+        stash_result, made = stash_push(
+            repo_path, "-u", "-m", "auto-stash before push", "--", ".", ":!screenshots/latest.png"
         )
         if stash_result.returncode != 0:
             error(f"Failed to stash changes:\n{stash_result.stderr}", exit_code=1)
-        success("Changes stashed")
-        stashed = True
+        if made:
+            success("Changes stashed")
+            stashed = True
+        else:
+            warning(NOTHING_STASHED)
     else:
         success("Working directory is clean")
 

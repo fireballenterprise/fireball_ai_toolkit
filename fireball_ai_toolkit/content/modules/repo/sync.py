@@ -12,6 +12,7 @@ from datetime import datetime
 from pathlib import Path
 
 from ..common import cli as click
+from ..common.git_stash import NOTHING_STASHED, stash_push
 from ..common.utils import error, success, warning
 from ..setup.properties import get_repo_local
 
@@ -126,14 +127,14 @@ def _stash_if_needed(repo_path: Path) -> bool:
         return False
 
     click.echo("⚠️  Uncommitted changes detected — stashing...")
-    stash_result = _run_git(
-        ["stash", "push", "--include-untracked", "-m", "auto-stash before sync"],
-        repo_path,
-        check=False,
-    )
+    stash_result, made = stash_push(repo_path, "--include-untracked", "-m", "auto-stash before sync")
     if stash_result.returncode != 0:
         click.echo(stash_result.stderr.strip())
         error("Failed to stash changes.", exit_code=1)
+    if not made:
+        warning(NOTHING_STASHED)
+        click.echo()
+        return False
 
     success("Changes stashed")
     click.echo()

@@ -1,4 +1,10 @@
 # Changelog
+## 2.4.14
+**An auto-stash that saved nothing never pops someone else's stash** (fireball_ai_toolkit#136): a tree whose only change is a
+dirty submodule reads as dirty, but `git stash push` saves nothing and exits 0, so `/sync`, `/pull`, `/rebase`, the push,
+`/repo pull all` then popped an older, unrelated stash. A stash now counts only when `refs/stash` moved
+(`common/git_stash.stash_push`), and `/worktree-create --stash` no longer reports an older stash as the parent's.
+
 ## 2.4.13
 **`/sync`, `/pull` and `/rebase` leave ignored files alone** (fireball_ai_toolkit#129): their auto-stash is
 `git stash push --include-untracked`, never `--all`, which stashed and deleted `.venv`, `tmp/` keys, `.rust` and caches mid-sync

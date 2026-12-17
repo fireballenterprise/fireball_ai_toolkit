@@ -4,6 +4,7 @@ import subprocess
 from pathlib import Path
 
 from ..common import cli as click
+from ..common.git_stash import NOTHING_STASHED, stash_push
 from ..common.utils import success
 from ..setup.properties import get_repo_local
 from . import squash as squash_module
@@ -18,12 +19,14 @@ def _stash_changes(repo_path: Path) -> bool:
         return False
 
     click.echo("Uncommitted changes detected — stashing...")
-    stash_result = subprocess.run(
-        ["git", "stash", "push", "--include-untracked", "-m", "auto-stash before rebase"], cwd=repo_path, check=False
-    )
+    stash_result, made = stash_push(repo_path, "--include-untracked", "-m", "auto-stash before rebase")
     if stash_result.returncode != 0:
+        click.echo(stash_result.stderr.strip(), err=True)
         click.echo("Failed to stash changes.", err=True)
         raise SystemExit(1)
+    if not made:
+        click.echo(NOTHING_STASHED)
+        return False
 
     click.echo("Changes stashed")
     return True

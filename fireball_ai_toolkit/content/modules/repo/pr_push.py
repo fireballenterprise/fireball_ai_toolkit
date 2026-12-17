@@ -10,6 +10,7 @@ from datetime import datetime
 from pathlib import Path
 
 from ..common import cli as click
+from ..common.git_stash import NOTHING_STASHED, stash_push
 from ..common.utils import error, success, warning
 from ..setup.properties import get_repo_local
 
@@ -35,15 +36,12 @@ def _stash_if_needed(repo_path: Path) -> bool:
         return False
 
     click.echo("📦 Stashing local changes before pull...")
-    stash_result = subprocess.run(
-        ["git", "stash", "push", "-u", "-m", "auto-stash before push"],
-        cwd=repo_path,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    stash_result, made = stash_push(repo_path, "-u", "-m", "auto-stash before push")
     if stash_result.returncode != 0:
         error(f"Failed to stash changes:\n{stash_result.stderr}")
+    if not made:
+        warning(NOTHING_STASHED)
+        return False
     success("Changes stashed")
     return True
 
