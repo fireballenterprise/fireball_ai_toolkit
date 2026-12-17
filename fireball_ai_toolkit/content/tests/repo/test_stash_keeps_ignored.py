@@ -1,7 +1,8 @@
 """The auto-stash in /sync, /pull and /rebase keeps ignored files (.venv, tmp/ keys, .rust) in place (fireball_ai_toolkit#129)."""
 
-import inspect
+import re
 import subprocess
+from pathlib import Path
 
 import pytest
 from modules.fireball_ai_toolkit.repo import pull, rebase, sync
@@ -14,8 +15,11 @@ def _git(repo, *args):
 
 
 @pytest.fixture
-def dirty_repo(tmp_path):
-    """A repo with a changed tracked file, a new untracked file and an ignored venv file."""
+def dirty_repo(tmp_path, monkeypatch):
+    """A repo with a changed tracked file, a new untracked file and an ignored venv file. The host's git config is left out (signing,
+    hooks, `status.showUntrackedFiles` would change what is committed or stashed)."""
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(tmp_path / "gitconfig"))
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
     repo = tmp_path / "repo"
     repo.mkdir()
     _git(repo, "init", "-q")
@@ -49,8 +53,9 @@ def test_the_auto_stash_keeps_ignored_files(dirty_repo, stash):
     assert (dirty_repo / "new.txt").read_text() == "new\n"
 
 
-def test_no_auto_stash_passes_all():
-    """`git stash push --all` stashes ignored files too; none of the repo commands may use it."""
-    for module in (sync, pull, rebase):
-        source = inspect.getsource(module)
-        assert '"stash", "push", "--all"' not in source, module.__name__
+def test_no_repo_command_stashes_ignored_files():
+    """`git stash --all` / `-a` stashes ignored files too: no repo command may pass it."""
+    folder = Path(sync.__file__).parent
+    for path in sorted(folder.glob("*.py")):
+        for call in re.findall(r"\[[^\]]*\"stash\"[^\]]*\]", path.read_text(), flags=re.S):
+            assert not re.search(r"\"(--all|-a)\"", call), f"{path.name}: {call}"
