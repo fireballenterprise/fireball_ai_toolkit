@@ -58,7 +58,7 @@ def create(cwd: Path, name: str, base: str | None = None, stash: bool = False, p
     if dirty and not stash:
         return {"status": "needs_stash", "branch": branch, "path": str(child), "changes": dirty}
     if dirty:
-        stash_ref = common.stash_parent(parent, branch)
+        stash_ref = common.stash_parent(parent, branch) or None  # None: git saved nothing (a dirty submodule alone)
 
     base = base or common.default_base(parent)
     try:
@@ -66,6 +66,10 @@ def create(cwd: Path, name: str, base: str | None = None, stash: bool = False, p
     except common.WorktreeError as e:
         kept = f" Your changes are kept in stash {stash_ref[:9]} (git stash list)." if stash_ref else ""
         raise common.WorktreeError(f"{e}{kept}") from e
+    if dirty and stash_ref is None:
+        synced.notes.append(
+            "Nothing was stashed: git saved none of the parent's changes (a dirty submodule); they stay in the parent."
+        )
     child.parent.mkdir(parents=True, exist_ok=True)
     common.git(parent, "worktree", "add", "--quiet", "-b", branch, str(child), base)
     try:

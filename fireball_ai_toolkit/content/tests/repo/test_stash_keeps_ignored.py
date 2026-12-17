@@ -42,7 +42,8 @@ def dirty_repo(tmp_path, monkeypatch):
     ids=["sync", "pull", "rebase"],
 )
 def test_the_auto_stash_keeps_ignored_files(dirty_repo, stash):
-    assert stash(dirty_repo) is True
+    made = stash(dirty_repo)
+    assert made and made == _git(dirty_repo, "rev-parse", "refs/stash").strip()  # the stash's commit
     # Tracked and untracked changes went into the stash ...
     assert (dirty_repo / "tracked.txt").read_text() == "one\n"
     assert not (dirty_repo / "new.txt").exists()

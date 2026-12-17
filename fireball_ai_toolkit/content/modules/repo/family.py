@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 
 from ..common import cli
-from ..common.git_stash import stash_push
+from ..common.git_stash import stash_push, stash_ref
 from ..common.route_utils import REPO_ROOT_ENV, build_env
 from ..common.target_repo import pkg_root
 from ..setup.properties import FamilyRepo, find_current_repo, get_family_repos, get_repo_local, select_family
@@ -66,16 +66,15 @@ def _pull_one(repo: FamilyRepo) -> tuple[str, str]:
     _git(["remote", "set-head", "origin", branch], repo.path)
 
     dirty = bool(_git(["status", "--porcelain"], repo.path).stdout.strip())
-    stashed = False
+    stashed = ""  # the stash's commit: a dirty submodule alone makes none, and another worktree's is never popped
     if dirty:
-        stash, made = stash_push(repo.path, "-u", "-m", "repo pull all")
+        stash, stashed = stash_push(repo.path, "-u", "-m", "repo pull all")
         if stash.returncode != 0:
             return "error", "could not stash a dirty tree"
-        stashed = bool(made)  # a dirty submodule alone makes no stash; never pop someone else's
 
     if _git(["checkout", branch], repo.path).returncode != 0:
         if stashed:
-            _git(["stash", "pop"], repo.path)
+            _git(["stash", "pop", stash_ref(repo.path, stashed)], repo.path)
         return "error", f"checkout {branch} failed"
 
     _git(["fetch", "--prune", "origin"], repo.path)
@@ -84,7 +83,7 @@ def _pull_one(repo: FamilyRepo) -> tuple[str, str]:
     after = _git(["rev-parse", "HEAD"], repo.path).stdout.strip()
 
     note = ""
-    if stashed and _git(["stash", "pop"], repo.path).returncode != 0:
+    if stashed and _git(["stash", "pop", stash_ref(repo.path, stashed)], repo.path).returncode != 0:
         note = " (stash pop conflicted — left in stash)"
 
     if pull.returncode != 0:

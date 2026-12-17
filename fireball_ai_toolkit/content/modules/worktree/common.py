@@ -467,7 +467,7 @@ def workspace_for(child: Path) -> Path:
 def stash_parent(parent: Path, label: str) -> str:
     """Stash the parent's tracked and untracked changes (kept, never popped) and return the stash's commit.
 
-    "" when git saved nothing (a dirty submodule alone): ``stash@{0}`` is then an older, unrelated stash.
+    "" when git saved nothing (a dirty submodule alone): ``stash@{0}`` is then an older, unrelated stash, never reported.
     """
     result, made = stash_push(parent, "--include-untracked", "--message", f"worktree-create {label} {_now()}")
     if result.returncode != 0:

@@ -3,7 +3,9 @@
 **An auto-stash that saved nothing never pops someone else's stash** (fireball_ai_toolkit#136): a tree whose only change is a
 dirty submodule reads as dirty, but `git stash push` saves nothing and exits 0, so `/sync`, `/pull`, `/rebase`, the push,
 `/repo pull all` then popped an older, unrelated stash. A stash now counts only when `refs/stash` moved
-(`common/git_stash.stash_push`), and `/worktree-create --stash` no longer reports an older stash as the parent's.
+(`common/git_stash.stash_push`), and every pop/drop names its own stash (`stash_ref`): `refs/stash` is shared by all of a
+repo's worktrees, so `stash@{0}` may be another worktree's. `/worktree-create --stash` reports `stash: null` and a note
+instead of an older stash, and the push no longer fails committing when the only change is a dirty submodule.
 
 ## 2.4.13
 **`/sync`, `/pull` and `/rebase` leave ignored files alone** (fireball_ai_toolkit#129): their auto-stash is

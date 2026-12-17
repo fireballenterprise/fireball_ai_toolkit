@@ -4,7 +4,7 @@ import subprocess
 from pathlib import Path
 
 from ..common import cli as click
-from ..common.git_stash import NOTHING_STASHED, stash_push
+from ..common.git_stash import NOTHING_STASHED, stash_push, stash_ref
 from ..common.utils import success
 from ..setup.properties import get_repo_local
 from . import squash as squash_module
@@ -12,11 +12,11 @@ from . import squash as squash_module
 _CONFLICT_CODES = {"UU", "AA", "AU", "UA", "DD", "DU", "UD"}
 
 
-def _stash_changes(repo_path: Path) -> bool:
-    """Stash local changes if the working tree is dirty."""
+def _stash_changes(repo_path: Path) -> str:
+    """Stash local changes if the working tree is dirty; the stash's commit, "" when nothing was stashed."""
     result = subprocess.run(["git", "status", "--porcelain"], cwd=repo_path, capture_output=True, text=True, check=True)
     if not result.stdout.strip():
-        return False
+        return ""
 
     click.echo("Uncommitted changes detected — stashing...")
     stash_result, made = stash_push(repo_path, "--include-untracked", "-m", "auto-stash before rebase")
@@ -26,10 +26,10 @@ def _stash_changes(repo_path: Path) -> bool:
         raise SystemExit(1)
     if not made:
         click.echo(NOTHING_STASHED)
-        return False
+        return ""
 
     click.echo("Changes stashed")
-    return True
+    return made
 
 
 def _detect_base_branch(repo_path: Path) -> str:
@@ -75,13 +75,13 @@ def _resolve_file(repo_path: Path, file: str) -> None:
         click.echo(f"  {file} skipped — resolve manually, then: git add {file} && git stash drop")
 
 
-def _resolve_conflicts(repo_path: Path) -> None:
+def _resolve_conflicts(repo_path: Path, commit: str) -> None:
     """Resolve any conflicts left over from restoring the stash."""
     conflicted = _conflicted_files(repo_path)
 
     if not conflicted:
         click.echo("No conflict markers detected")
-        subprocess.run(["git", "stash", "drop"], cwd=repo_path, check=False)
+        subprocess.run(["git", "stash", "drop", stash_ref(repo_path, commit)], cwd=repo_path, check=False)
         return
 
     click.echo(f"Conflicted files ({len(conflicted)}):")
@@ -92,7 +92,7 @@ def _resolve_conflicts(repo_path: Path) -> None:
     for file in conflicted:
         _resolve_file(repo_path, file)
 
-    subprocess.run(["git", "stash", "drop"], cwd=repo_path, check=False)
+    subprocess.run(["git", "stash", "drop", stash_ref(repo_path, commit)], cwd=repo_path, check=False)
     click.echo()
     click.echo("Conflict resolution complete")
 
@@ -122,7 +122,7 @@ def main() -> None:
     if rebase_result.returncode != 0:
         if stashed:
             click.echo("Restoring stash before exiting...")
-            subprocess.run(["git", "stash", "pop"], cwd=repo_path, check=False)
+            subprocess.run(["git", "stash", "pop", stash_ref(repo_path, stashed)], cwd=repo_path, check=False)
         click.echo("Rebase failed. Resolve conflicts then run: git rebase --continue", err=True)
         raise SystemExit(1)
 
@@ -133,13 +133,13 @@ def main() -> None:
         return
 
     click.echo("Restoring stashed changes...")
-    pop_result = subprocess.run(["git", "stash", "pop"], cwd=repo_path, check=False)
+    pop_result = subprocess.run(["git", "stash", "pop", stash_ref(repo_path, stashed)], cwd=repo_path, check=False)
     if pop_result.returncode == 0:
         click.echo("Stash restored — no conflicts")
     else:
         click.echo("Stash pop has conflicts — starting resolution...")
         click.echo()
-        _resolve_conflicts(repo_path)
+        _resolve_conflicts(repo_path, stashed)
 
 
 if __name__ == "__main__":
