@@ -26,7 +26,7 @@ def _restore_stash(repo_path, commit: str, *, on_failure: str) -> bool:
     )
     if pop_result.returncode != 0:
         click.echo(pop_result.stderr.strip())
-        warning(on_failure)
+        warning(on_failure.format(ref=stash_ref(repo_path, commit)))  # our entry, never stash@{0}
         return False
     success("Stashed changes restored")
     return True
@@ -181,7 +181,7 @@ def main() -> None:
             _restore_stash(
                 repo_path,
                 stashed,
-                on_failure="Stash pop failed — your changes are still in the stash. Run: git stash pop",
+                on_failure="Stash pop failed — your changes are still in the stash. Run: git stash pop {ref}",
             )
         error("Git pull failed. Check network or merge conflicts.", exit_code=1)
 
@@ -197,7 +197,7 @@ def main() -> None:
         _restore_stash(
             repo_path,
             stashed,
-            on_failure="Stash pop failed — your changes are still in the stash. Run: git stash pop",
+            on_failure="Stash pop failed — your changes are still in the stash. Run: git stash pop {ref}",
         )
 
     click.echo()

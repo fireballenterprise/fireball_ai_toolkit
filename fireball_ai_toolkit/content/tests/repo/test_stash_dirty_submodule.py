@@ -118,3 +118,13 @@ def test_a_vanished_stash_is_refused_not_replaced(submodule_only):
         assert stash_ref(submodule_only, gone) == f"{gone}^0"
         assert not pull._restore_stash(submodule_only, gone, on_failure="x")  # noqa: SLF001
         _older_stash_untouched(submodule_only, top)
+
+
+def test_rebase_keeps_our_stash_while_a_file_is_unresolved(submodule_only, monkeypatch):
+    """A skipped file (or no terminal to ask) keeps the stash: dropping it lost the local side of that file."""
+    (submodule_only / "ours.txt").write_text("ours\n")
+    _result, ours = stash_push(submodule_only, "--include-untracked", "-m", "ours")
+    monkeypatch.setattr(rebase, "_conflicted_files", lambda repo_path: ["ours.txt"])
+    monkeypatch.setattr(rebase.click, "is_tty", lambda: False)
+    rebase._resolve_conflicts(submodule_only, ours)  # noqa: SLF001
+    assert stash_ref(submodule_only, ours) == "stash@{0}"  # still there

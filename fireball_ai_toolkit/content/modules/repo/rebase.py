@@ -54,10 +54,10 @@ def _conflicted_files(repo_path: Path) -> list[str]:
     return conflicted
 
 
-def _resolve_file(repo_path: Path, file: str) -> None:
-    """Interactively resolve a single conflicted file."""
+def _resolve_file(repo_path: Path, file: str) -> bool:
+    """Interactively resolve a single conflicted file; False when it is left for the person."""
     if not click.is_tty():
-        return
+        return False
 
     click.echo(f"Conflict: {file}")
     answer = input("  Resolve with [o]urs (local), [t]heirs (remote), or [s]kip (resolve manually)? [o/t/s]: ")
@@ -67,12 +67,14 @@ def _resolve_file(repo_path: Path, file: str) -> None:
         subprocess.run(["git", "checkout", "--ours", "--", file], cwd=repo_path, check=False)
         subprocess.run(["git", "add", "--", file], cwd=repo_path, check=False)
         click.echo(f"  {file} resolved with ours (local)")
+        return True
     elif answer == "t":
         subprocess.run(["git", "checkout", "--theirs", "--", file], cwd=repo_path, check=False)
         subprocess.run(["git", "add", "--", file], cwd=repo_path, check=False)
         click.echo(f"  {file} resolved with theirs (remote)")
-    else:
-        click.echo(f"  {file} skipped — resolve manually, then: git add {file} && git stash drop")
+        return True
+    click.echo(f"  {file} skipped — resolve it manually, then: git add {file}")
+    return False
 
 
 def _resolve_conflicts(repo_path: Path, commit: str) -> None:
@@ -89,11 +91,13 @@ def _resolve_conflicts(repo_path: Path, commit: str) -> None:
         click.echo(f"  {file}")
     click.echo()
 
-    for file in conflicted:
-        _resolve_file(repo_path, file)
-
-    subprocess.run(["git", "stash", "drop", stash_ref(repo_path, commit)], cwd=repo_path, check=False)
+    resolved = [_resolve_file(repo_path, file) for file in conflicted]
     click.echo()
+    if not all(resolved):
+        # Keep the stash: it is the only clean copy of the skipped files' local side.
+        click.echo(f"Your stash is kept. Once every file is resolved: git stash drop {stash_ref(repo_path, commit)}")
+        return
+    subprocess.run(["git", "stash", "drop", stash_ref(repo_path, commit)], cwd=repo_path, check=False)
     click.echo("Conflict resolution complete")
 
 

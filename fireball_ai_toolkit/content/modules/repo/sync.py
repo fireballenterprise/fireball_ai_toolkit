@@ -146,7 +146,7 @@ def _restore_stash(repo_path: Path, commit: str, *, on_failure: str) -> bool:
     pop_result = _run_git(["stash", "pop", stash_ref(repo_path, commit)], repo_path, check=False)
     if pop_result.returncode != 0:
         click.echo(pop_result.stderr.strip())
-        warning(on_failure)
+        warning(on_failure.format(ref=stash_ref(repo_path, commit)))  # our entry, never stash@{0}
         return False
     success("Stashed changes restored")
     return True
@@ -189,7 +189,7 @@ def _pull_with_conflict_resolution(repo_path: Path, stashed: str) -> bool:
                     _restore_stash(
                         repo_path,
                         stashed,
-                        on_failure="Stash pop failed — your changes are still in the stash. Run: git stash pop",
+                        on_failure="Stash pop failed — your changes are still in the stash. Run: git stash pop {ref}",
                     )
                 error("Pull failed due to unresolved conflicts. Manual intervention required.", exit_code=1)
 
@@ -201,7 +201,7 @@ def _pull_with_conflict_resolution(repo_path: Path, stashed: str) -> bool:
                     _restore_stash(
                         repo_path,
                         stashed,
-                        on_failure="Stash pop failed — your changes are still in the stash. Run: git stash pop",
+                        on_failure="Stash pop failed — your changes are still in the stash. Run: git stash pop {ref}",
                     )
                 error("Failed to continue rebase after conflict resolution.", exit_code=1)
 
@@ -214,7 +214,7 @@ def _pull_with_conflict_resolution(repo_path: Path, stashed: str) -> bool:
             _restore_stash(
                 repo_path,
                 stashed,
-                on_failure="Stash pop failed — your changes are still in the stash. Run: git stash pop",
+                on_failure="Stash pop failed — your changes are still in the stash. Run: git stash pop {ref}",
             )
         error(f"Git pull --rebase failed:\n{rebase_result.stderr}", exit_code=1)
 
@@ -223,7 +223,7 @@ def _pull_with_conflict_resolution(repo_path: Path, stashed: str) -> bool:
         _restore_stash(
             repo_path,
             stashed,
-            on_failure="Stash pop failed — your changes are still in the stash. Run: git stash pop",
+            on_failure="Stash pop failed — your changes are still in the stash. Run: git stash pop {ref}",
         )
     error(f"Git pull failed:\n{pull_result.stderr}", exit_code=1)
     return False
@@ -364,7 +364,7 @@ def main(no_confirm: bool, no_tests: bool) -> None:
         if not _restore_stash(
             repo_path,
             stashed,
-            on_failure="Stash pop failed — your changes are still in the stash. Run: git stash pop",
+            on_failure="Stash pop failed — your changes are still in the stash. Run: git stash pop {ref}",
         ):
             error("Failed to restore stashed changes", exit_code=1)
 
