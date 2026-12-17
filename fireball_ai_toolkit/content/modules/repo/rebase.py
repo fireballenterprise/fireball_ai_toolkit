@@ -19,7 +19,7 @@ def _stash_changes(repo_path: Path) -> bool:
 
     click.echo("Uncommitted changes detected — stashing...")
     stash_result = subprocess.run(
-        ["git", "stash", "push", "--all", "-m", "auto-stash before rebase"], cwd=repo_path, check=False
+        ["git", "stash", "push", "--include-untracked", "-m", "auto-stash before rebase"], cwd=repo_path, check=False
     )
     if stash_result.returncode != 0:
         click.echo("Failed to stash changes.", err=True)

@@ -127,7 +127,7 @@ def _stash_if_needed(repo_path: Path) -> bool:
 
     click.echo("⚠️  Uncommitted changes detected — stashing...")
     stash_result = _run_git(
-        ["stash", "push", "--all", "-m", "auto-stash before sync"],
+        ["stash", "push", "--include-untracked", "-m", "auto-stash before sync"],
         repo_path,
         check=False,
     )
