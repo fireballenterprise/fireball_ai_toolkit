@@ -22,6 +22,7 @@ from .catalog import (
     SKILL_DESCRIPTION_MAX,
     SKILL_NAME_MAX,
     SKILL_NAME_RE,
+    LocalLayerError,
     _split_frontmatter,
     local_layer_name,
     packaged_ai_root,
@@ -144,7 +145,10 @@ def check(repo_root: Path) -> None:
             raise DriftError(_DRIFT_MSG.format(items="\n  - ".join(stale)))
         return
 
-    local_name = local_layer_name(repo_root)
+    try:
+        local_name = local_layer_name(repo_root)
+    except LocalLayerError as e:  # a drift gate stops with the message, not a traceback
+        raise DriftError(str(e)) from e
     with tempfile.TemporaryDirectory() as tmp:
         mirror = Path(tmp).resolve()
         local = repo_root / f".{local_name}"
