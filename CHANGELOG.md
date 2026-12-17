@@ -1,4 +1,11 @@
 # Changelog
+## 2.4.15
+**A clone under another folder name keeps the repo's own layer** (fireball_ai_toolkit#106): `local_layer_name` also tries
+origin's repo name, so `apply` in `fireball_ai_vault_skillsmig` renders `.fireball_ai_vault/`'s skills instead of deleting
+them. When no name matches but a dot-dir holds hand-written `skills/*.md` or `instructions/*.md`, it stops with
+`LocalLayerError` naming the dir instead of falling back to `local`. The docs skill's generated-files list names
+`.github/skills/` and `copilot-instructions.md` (no `.github/prompts/` since 2.0.0).
+
 ## 2.4.14
 **An auto-stash that saved nothing never pops someone else's stash** (fireball_ai_toolkit#136): a tree whose only change is a
 dirty submodule reads as dirty, but `git stash push` saves nothing and exits 0, so `/sync`, `/pull`, `/rebase`, the push,
