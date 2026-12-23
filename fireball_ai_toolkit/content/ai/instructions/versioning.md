@@ -33,6 +33,24 @@ has its **own** `get_repo_root()` keyed on `pyproject.toml` + `VERSION` — **no
 CI, where `version.yml` / `release.yml` run this). `setup.properties.get_repo_root()` also now
 honours `$SIDECAR_REPO_ROOT`; `project.py`'s does not, deliberately.
 
+## When a New Version May Be Adopted (the age rule)
+One rule for every dependency, toolchain, runtime and SDK in the family. Nothing is adopted on release day.
+
+| Release | May be adopted when |
+|---|---|
+| Patch or minor (`1.4.2` → `1.4.3`, `1.5.0`) | it is **48 h** old |
+| New major (`10.x` → `11.x`) | its **x.0.0 is 30 days old AND at least one patch** (`x.0.1`, or a later `x.y`) is out and 48 h old |
+| Toolchain pin (Rust `rust-toolchain.toml`) | the release is **14 days** old |
+| Prerelease (`rc`, `beta`, `preview`) | only when already on a prerelease |
+
+- `libs.pick_version` enforces the library rows (`COOLDOWN` 48 h, `MAJOR_SOAK` 30 days, the first-patch check); `uv sync --upgrade`
+  runs with `--exclude-newer` at now − 48 h so transitive packages obey it too. The `rust` check holds a release younger than 14 days.
+- No check covers it yet (.NET SDK/runtime, Microsoft.* NuGet packages, Docker base images, Xcode, Android SDK): apply the rule by
+  hand from the vendor's release dates. Example: .NET 11.0.0 shipped 2026-11-10 and 11.0.1 shipped 2026-12-08, so .NET 11 was
+  allowed from 2026-12-10 (30 days, patch out) and the family moved `net10.0` → `net11.0` on 2026-12-23.
+- Allowed means **move**: once a new major clears the rule, every repo on the old major gets a bug to move, and the shared base
+  (Kit, then the apps) moves first.
+
 ## Version Checks (`check.py` → `libs.py`, `python.py`, `workflows.py`, `sdkman.py`, `rust.py`)
 `versioning.check` is **toolchain-aware**: with no sub-arg it runs only the checks the repo's
 toolchains enable (via `modules/fireball_ai_toolkit/common/toolchains.py`) — a Python library gets `libs` +

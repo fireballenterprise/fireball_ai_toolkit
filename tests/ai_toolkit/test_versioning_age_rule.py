@@ -1,5 +1,5 @@
 """`/update libs` and `/upgrade` follow the dependency age rule (fireball_ai_toolkit#123): a patch/minor once 48 h old, a new major
-once its x.0.0 is 30 days old, prereleases only from a prerelease, and a dry run never writes."""
+once its x.0.0 is 30 days old and it has at least one patch, prereleases only from a prerelease, and a dry run never writes."""
 
 from datetime import UTC, datetime, timedelta
 
@@ -27,6 +27,17 @@ def test_a_major_waits_for_its_x_0_0_to_be_30_days_old():
     assert version is None and "new major" in held
     soaked = [("0.0.114", _ago(days=60)), ("1.0.0", _ago(days=40)), ("1.0.1", _ago(days=35))]
     assert libs.pick_version("0.0.114", soaked, NOW) == ("1.0.1", None)
+
+
+def test_a_major_also_waits_for_its_first_patch():
+    """x.0.0 alone, however old, is held: a new major is taken once a fix release (x.0.1 or x.1.0) is out and 48 h old."""
+    alone = [("10.0.12", _ago(days=90)), ("11.0.0", _ago(days=43))]
+    version, held = libs.pick_version("10.0.12", alone, NOW)
+    assert version is None and "no patch yet" in held
+    patched = [*alone, ("11.0.1", _ago(days=15))]
+    assert libs.pick_version("10.0.12", patched, NOW) == ("11.0.1", None)
+    fresh = [*alone, ("11.0.1", _ago(hours=10))]
+    assert libs.pick_version("10.0.12", fresh, NOW)[0] is None
 
 
 def test_prereleases_only_from_a_prerelease():

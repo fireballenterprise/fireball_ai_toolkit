@@ -62,6 +62,19 @@ def _is_prerelease(version: str) -> bool:
     )
 
 
+def _has_patch(releases: Releases, major: int, now: datetime) -> bool:
+    """True when the major has a stable release past x.0.0 (a patch or minor) that is itself past the 48 h cooldown: a new major
+    is taken only once its first fixes have shipped, never on x.0.0 alone (Owner rule: 30 days and at least one patch)."""
+    return any(
+        (numbers := _numbers(version))
+        and numbers[0] == major
+        and any(numbers[1:])
+        and not _is_prerelease(version)
+        and now - uploaded >= COOLDOWN
+        for version, uploaded in releases
+    )
+
+
 def pick_version(current: str, releases: Releases, now: datetime) -> tuple[str | None, str | None]:
     """`(version to take, why a newer one is held)`: the newest release the age rule allows above `current` (None: stay), and a
     note on the newest release skipped (None: nothing newer was skipped)."""
@@ -85,6 +98,9 @@ def pick_version(current: str, releases: Releases, now: datetime) -> tuple[str |
             start = major_start.get(numbers[0], uploaded)
             if now - start < MAJOR_SOAK:
                 held = f"{version} is a new major ({numbers[0]}.0.0 is {(now - start).days} days old, needs 30)"
+                continue
+            if not _has_patch(releases, numbers[0], now):
+                held = f"{version} is a new major with no patch yet ({numbers[0]}.0.0 alone; needs at least one {numbers[0]}.x patch)"
                 continue
         best = version
     if best and held and _numbers(held.split(" ", 1)[0]) <= _numbers(best):
