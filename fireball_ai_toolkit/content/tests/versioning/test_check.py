@@ -1,7 +1,9 @@
 """modules.fireball_ai_toolkit.versioning.check — toolchain-aware sub-check selection + route parsing."""
 
+from types import SimpleNamespace
+
 import pytest
-from modules.fireball_ai_toolkit.versioning import check, route
+from modules.fireball_ai_toolkit.versioning import check, python, route
 
 pytestmark = pytest.mark.versioning
 
@@ -84,3 +86,9 @@ def test_route_peels_repo_and_subarg(monkeypatch, argv, expect_repo, expect_only
         assert seen["cmd"][seen["cmd"].index("--only") + 1] == expect_only
     else:
         assert "--only" not in seen["cmd"]
+
+
+def test_a_new_python_minor_waits_for_its_first_patch(monkeypatch):
+    listed = "cpython-3.15.0-macos-aarch64-none\ncpython-3.14.3-macos-aarch64-none\ncpython-3.14.3+freethreaded-macos-aarch64-none\n"
+    monkeypatch.setattr(python.subprocess, "run", lambda *_a, **_k: SimpleNamespace(stdout=listed))
+    assert python.get_latest_stable_python() == (3, 14, 3)

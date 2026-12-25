@@ -65,8 +65,7 @@ the `fireball-actions-bot` App, `always`). `development` is the default branch.
   * Release → `ver.project_bump_minor` by default (`0.2.7` → `0.3.0`); the `release.yml` dispatch
     takes a `bump` input (`patch`/`minor`/`major`) — the official launch is `bump: major`
     (`0.x.y` → `1.0.0`).
-  * `ver.project_bump_build` (`X.Y.Z-NNN`) stays for manual feature-branch use; nothing published
-    ever carries a suffix.
+  * `VERSION` never carries a suffix; apps number builds with their own counter (`versioning.md`, Build Numbers).
 
 ### release.yml (`workflow_dispatch` with a `bump` input; `ai_toolkit.release` = `gh workflow run release.yml`)
 Auth: `main` + `development` are PR-required (public repo, ruleset enforced). The org-wide
