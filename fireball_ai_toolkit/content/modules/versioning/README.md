@@ -29,7 +29,6 @@ uv run --no-sync invoke upgrade                          # top-level alias for v
 uv run --no-sync invoke versioning.bump patch            # every merge to development (X.Y.Z -> X.Y.Z+1)
 uv run --no-sync invoke versioning.bump minor            # milestone release
 uv run --no-sync invoke versioning.bump major            # major release
-uv run --no-sync invoke versioning.bump build            # feature-branch build counter, never published
 ```
 
 `/update` and `/upgrade` are the slash commands; both accept a leading `[<repo>]` or

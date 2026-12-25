@@ -1,4 +1,9 @@
 # Changelog
+## 2.4.20
+**Build numbers are a counter beside `VERSION`** (fireball_orchestrator#248): `versioning.md` has the rule (one counter per app,
+`build-<N>` tags, the formats), and `versioning.bump build` with its `X.Y.Z-NNN` suffix is gone (a `-NNN` sorted below the
+release it was built from). `VERSION` is plain `X.Y.Z`.
+
 ## 2.4.19
 **`tests.md` follow-up:** plain wording, generic examples (no project names), and the description and `applyTo` now cover writing
 or reviewing tests in any language, so the Writing Tests section is found when it matters.

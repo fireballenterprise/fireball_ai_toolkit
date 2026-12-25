@@ -5,7 +5,7 @@ run-name: "Version (development)"
 # Every merge to development bumps the VERSION patch component (X.Y.Z -> X.Y.(Z+1)), so each
 # dev-channel install (`...@development`) has a distinct version. release.yml bumps the minor
 # (or major) on top of that. VERSION is plain PEP 440 X.Y.Z — pyproject reads it via
-# [tool.setuptools.dynamic]. Build suffixes (`-NNN`) are feature-branch-only and never land here.
+# [tool.setuptools.dynamic].
 #
 # Two channels, mirroring the deploy workflows on the app repos:
 #   * development  -> TestPyPI  (publish_testpypi job below; gated on vars.TESTPYPI_ENABLED)

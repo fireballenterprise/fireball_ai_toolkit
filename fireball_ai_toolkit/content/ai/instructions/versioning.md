@@ -18,20 +18,38 @@ The root `VERSION` file is the **single source of truth** for this repo's versio
   dev→`main` CI repos (`version.yml`); a manual step elsewhere.
 - **A release** just promotes `development` → `main` and tags the current `VERSION`. Force a
   milestone with the release workflow's `bump` input → `versioning.bump minor` / `major`.
-- **Feature branches** may use `versioning.bump build` (`0.2.1` → `-001` → `-002`) as a local
-  build counter — never merged or published.
+- **`VERSION` never carries a suffix.** Build numbers are a separate counter (below).
 
 ```sh
 uv run --no-sync invoke versioning.bump patch      # every merge to development
 uv run --no-sync invoke versioning.bump minor      # milestone release
 uv run --no-sync invoke versioning.bump major      # major release
-uv run --no-sync invoke versioning.bump build      # feature-branch build counter, never published
 ```
-All four only rewrite `VERSION` — no commit, branch, push, tag, or workflow trigger. `project.py`
+All three only rewrite `VERSION` — no commit, branch, push, tag, or workflow trigger. `project.py`
 has its **own** `get_repo_root()` keyed on `pyproject.toml` + `VERSION` — **not**
 `setup.properties.get_repo_root()`, which searches for the git-ignored `properties.yml` (absent in
 CI, where `version.yml` / `release.yml` run this). Both honour `$SIDECAR_REPO_ROOT`, so a routed
 command bumps the repo it targets.
+
+## Build Numbers (apps)
+An app that ships builds (a store, an installer, a package or an update feed) has a build number `N` beside `VERSION`.
+`VERSION` stays `X.Y.Z`; libraries, web deploys and servers have no `N`.
+
+- **One counter per app, shared by every platform, that never resets.** Each ship takes the next number and tags the shipped
+  commit `build-<N>`, so a number always names one commit. A tag never moves.
+- A change that hits every platform bumps `X.Y.Z`, and they all get one new `N`. A one-platform fix keeps `X.Y.Z`, takes the
+  next `N` and ships only that platform; the others keep their number (gaps are normal).
+- Start above the highest number any store or feed has seen: a store never takes a lower one.
+
+| Where | Build 161 of 3.6.0 |
+|---|---|
+| People (About, `--version`, release notes) | `3.6.0 (161)` |
+| Package managers, Windows file and assembly versions | `3.6.0.161` |
+| Apple | `CFBundleShortVersionString` `3.6.0`, `CFBundleVersion` `161` |
+| Android | `versionName` `3.6.0`, `versionCode` `161` |
+
+Never `3.6.0-161` (a SemVer pre-release: sorts *before* `3.6.0`). `3.6.0+161` is build metadata, which most version
+comparisons ignore: use it only where a tool takes exactly three parts, and make the updater compare `N` itself.
 
 ## When a New Version May Be Adopted (the age rule)
 One rule for every dependency, toolchain, runtime and SDK in the family. Nothing is adopted on release day.

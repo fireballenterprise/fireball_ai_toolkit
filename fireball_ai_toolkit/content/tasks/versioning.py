@@ -67,7 +67,7 @@ def upgrade(context, only=None, sync=False, repo=None, yes=False):
     context.run(f"python -m modules.fireball_ai_toolkit.{_UPGRADE} {' '.join(args)}".rstrip())
 
 
-@task(help={"part": "patch | minor | major | build", "repo": "Run against another checkout (path only)"})
+@task(help={"part": "patch | minor | major", "repo": "Run against another checkout (path only)"})
 def bump(context, part, repo=None):
     """Bump the root VERSION file. Was ``ver.project_bump_patch`` etc."""
     if with_target(repo, _BUMP, [part]):
