@@ -2,6 +2,8 @@
 ## 2.4.17
 **`AGENTS.md` says when to read each instruction file:** every index line carries the first sentence of the file's `description` (cut at 200
 characters) instead of its title, so an AI opens only the files that match the work. Put the trigger in the first sentence.
+**`versioning.bump --repo <checkout>` bumps that checkout** (fireball_orchestrator#309): for a target without its own toolkit copy it bumped
+the caller's `VERSION`.
 
 ## 2.4.15
 **A clone under another folder name keeps the repo's own layer** (fireball_ai_toolkit#106): `local_layer_name` also tries
