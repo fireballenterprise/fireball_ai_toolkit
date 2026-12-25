@@ -20,6 +20,7 @@ def get_latest_stable_python() -> tuple[int, int, int]:
     Excludes:
     - freethreaded builds
     - Alpha/beta/rc versions
+    - a minor still at x.y.0 (the family's dependency policy: a new Python waits for x.y.1)
 
     Returns:
         Tuple of (major, minor, patch) e.g. (3, 14, 2)
@@ -40,7 +41,7 @@ def get_latest_stable_python() -> tuple[int, int, int]:
             # Exclude alpha/beta/rc: look for 'a', 'b', 'rc' in version
             if not re.search(r"[abc]|rc", version_str):
                 major, minor, patch = map(int, match.groups())
-                if major == 3:
+                if major == 3 and patch >= 1:
                     versions.append((major, minor, patch))
 
     if not versions:

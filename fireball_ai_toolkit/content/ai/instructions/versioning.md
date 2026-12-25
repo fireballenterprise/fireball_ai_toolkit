@@ -39,6 +39,7 @@ One rule for every dependency, toolchain, runtime and SDK in the family. Nothing
 | Release | May be adopted when |
 |---|---|
 | Patch or minor (`1.4.2` → `1.4.3`, `1.5.0`) | it is **48 h** old |
+| New Python minor (`3.15.0`) | its **x.y.1** is out |
 | New major (`10.x` → `11.x`) | its **x.0.0 is 30 days old AND at least one patch** (`x.0.1`, or a later `x.y`) is out and 48 h old |
 | Toolchain pin (Rust `rust-toolchain.toml`) | the release is **14 days** old |
 | Prerelease (`rc`, `beta`, `preview`) | only when already on a prerelease |

@@ -1,4 +1,7 @@
 # Changelog
+## 2.4.20
+**A new Python waits for x.y.1** (fireball_orchestrator#169, the dependency policy): `versioning.check --only python` no longer
+moves to a minor whose only release is x.y.0.
 ## 2.4.19
 **`tests.md` follow-up:** plain wording, generic examples (no project names), and the description and `applyTo` now cover writing
 or reviewing tests in any language, so the Writing Tests section is found when it matters.
