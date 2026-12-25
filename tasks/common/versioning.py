@@ -26,4 +26,3 @@ def project_bump_minor(_context):
 def project_bump_major(_context):
     """X.Y.Z -> (X+1).0.0. Milestone releases (e.g. the official 1.0.0)."""
     project_module.bump_major()
-
