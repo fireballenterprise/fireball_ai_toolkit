@@ -1,4 +1,11 @@
 # Changelog
+## 2.4.19
+**`tests.md` follow-up:** plain wording, generic examples (no project names), and the description and `applyTo` now cover writing
+or reviewing tests in any language, so the Writing Tests section is found when it matters.
+## 2.4.18
+**`tests.md` has a Writing Tests section:** write a test only when it can catch a real failure (format round trips, algorithm
+invariants, regressions, integrations of real parts); no tests of constants, order, mock round trips, duplicates or wording;
+read the suite before adding a test and leave every touched test better (grouped, parallel, no duplicates).
 ## 2.4.17
 **`AGENTS.md` says when to read each instruction file:** every index line carries the first sentence of the file's `description` (cut at 200
 characters) instead of its title, so an AI opens only the files that match the work. Put the trigger in the first sentence.
