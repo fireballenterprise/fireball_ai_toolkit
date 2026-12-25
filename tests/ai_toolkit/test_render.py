@@ -6,9 +6,9 @@ from pathlib import Path
 
 import pytest
 
-from fireball_ai_toolkit.catalog import packaged_ai_root
+from fireball_ai_toolkit.catalog import Instruction, packaged_ai_root
 from fireball_ai_toolkit.render import render_repo
-from fireball_ai_toolkit.renderers import GENERATED_HEADER
+from fireball_ai_toolkit.renderers import GENERATED_HEADER, agents
 
 pytestmark = pytest.mark.ai_toolkit
 
@@ -143,9 +143,8 @@ def test_cline_lists_user_invocable_skills_as_pointers(tmp_path):
 def test_agents_index_lists_every_instruction_and_skill(tmp_path):
     render_repo(tmp_path, canonical_root=_mini_content(tmp_path))
     agents = (tmp_path / "AGENTS.md").read_text()
-    assert "`.fireball_ai_toolkit/instructions/git.md`" in agents
+    assert "`.fireball_ai_toolkit/instructions/git.md`: Branch + PR rules" in agents  # when to read it
     assert "`.fireball_ai_toolkit/instructions/python.md`" in agents
-    assert "**Git & PR**" in agents  # label derived from the H1
     assert "`/fix`" in agents
     assert "`/repos`" not in agents
 
@@ -254,3 +253,16 @@ def test_underscore_local_skill_renders_normalised_with_original_hint(tmp_path):
         assert not (tmp_path / root / "skills" / "add_size_chart").exists()
     assert (tmp_path / ".clinerules" / "workflows" / "add-size-chart.md").exists()
     assert "`/add-size-chart`" in (tmp_path / "AGENTS.md").read_text()
+
+
+def test_the_index_says_when_to_read_each_file():
+    """AGENTS.md routes by the description: its first sentence, cut at a word when long, the title when there is none."""
+    cases = {
+        "Use when editing. More detail.": "Use when editing",
+        "Use for an app (e.g. Designer) or a site. More.": "Use for an app (e.g. Designer) or a site",
+        "": "Title",
+    }
+    for description, expected in cases.items():
+        assert agents._route(Instruction("x", description, "", "", Path("x.md"), label="Title")) == expected
+    long = agents._route(Instruction("x", "word " * 100, "", "", Path("x.md")))
+    assert len(long) <= agents._ROUTE_MAX + 1 and long.endswith("word…")
