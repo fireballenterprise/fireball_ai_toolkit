@@ -7,14 +7,13 @@ VERSION is the single source of truth — ``pyproject.toml`` reads it via
 * a release just **promotes + tags** whatever ``development`` is at — no bump. Force a milestone
   with the release workflow's ``bump`` input (``ver.project_bump_minor`` / ``_major``).
 
-``ver.project_bump_build`` (``X.Y.Z`` -> ``X.Y.Z-001`` -> ``-002``) stays available for manual use
-on a feature branch; nothing merged or published ever carries a build suffix.
+VERSION never carries a build suffix: an app's build number is its own counter, beside VERSION (``versioning.md``, Build
+Numbers).
 
 Usage:
     uv run --no-sync invoke ver.project_bump_patch
     uv run --no-sync invoke ver.project_bump_minor
     uv run --no-sync invoke ver.project_bump_major
-    uv run --no-sync invoke ver.project_bump_build
 """
 
 from __future__ import annotations
@@ -26,8 +25,7 @@ from pathlib import Path
 from ..common.route_utils import REPO_ROOT_ENV
 from ..common.utils import error, success
 
-_VERSION_PATTERN = re.compile(r"^(\d+)\.(\d+)\.(\d+)(?:-(\d+))?$")
-_BUILD_WIDTH = 3
+_VERSION_PATTERN = re.compile(r"^(\d+)\.(\d+)\.(\d+)$")
 
 
 def get_repo_root() -> Path:
@@ -56,16 +54,16 @@ def _version_file(repo_root: Path) -> Path:
     return repo_root / "VERSION"
 
 
-def _read(repo_root: Path) -> tuple[int, int, int, int | None]:
+def _read(repo_root: Path) -> tuple[int, int, int]:
     version_file = _version_file(repo_root)
     if not version_file.is_file():
         error(f"VERSION file not found at {version_file}")
     raw = version_file.read_text(encoding="utf-8").strip()
     match = _VERSION_PATTERN.match(raw)
     if not match:
-        error(f"VERSION contents {raw!r} don't match Major.Minor.Patch[-Build]")
-    major, minor, patch, build = match.groups()
-    return int(major), int(minor), int(patch), int(build) if build else None
+        error(f"VERSION contents {raw!r} don't match Major.Minor.Patch")
+    major, minor, patch = match.groups()
+    return int(major), int(minor), int(patch)
 
 
 def _write(repo_root: Path, version: str) -> str:
@@ -75,35 +73,27 @@ def _write(repo_root: Path, version: str) -> str:
 
 
 def bump_patch() -> str:
-    """``X.Y.Z[-B]`` -> ``X.Y.(Z+1)``. Every merge to development."""
+    """``X.Y.Z`` -> ``X.Y.(Z+1)``. Every merge to development."""
     repo_root = get_repo_root()
-    major, minor, patch, _ = _read(repo_root)
+    major, minor, patch = _read(repo_root)
     return _write(repo_root, f"{major}.{minor}.{patch + 1}")
 
 
 def bump_minor() -> str:
-    """``X.Y.Z[-B]`` -> ``X.(Y+1).0``. A milestone release bump (release workflow ``bump=minor``)."""
+    """``X.Y.Z`` -> ``X.(Y+1).0``. A milestone release bump (release workflow ``bump=minor``)."""
     repo_root = get_repo_root()
-    major, minor, _patch, _ = _read(repo_root)
+    major, minor, _patch = _read(repo_root)
     return _write(repo_root, f"{major}.{minor + 1}.0")
 
 
 def bump_major() -> str:
-    """``X.Y.Z[-B]`` -> ``(X+1).0.0``. A major release bump (release workflow ``bump=major``)."""
+    """``X.Y.Z`` -> ``(X+1).0.0``. A major release bump (release workflow ``bump=major``)."""
     repo_root = get_repo_root()
-    major, _minor, _patch, _ = _read(repo_root)
+    major, _minor, _patch = _read(repo_root)
     return _write(repo_root, f"{major + 1}.0.0")
 
 
-def bump_build() -> str:
-    """``X.Y.Z`` -> ``X.Y.Z-001``; ``X.Y.Z-NNN`` -> ``X.Y.Z-(NNN+1)``. Manual, feature-branch only."""
-    repo_root = get_repo_root()
-    major, minor, patch, build = _read(repo_root)
-    next_build = 1 if build is None else build + 1
-    return _write(repo_root, f"{major}.{minor}.{patch}-{next_build:0{_BUILD_WIDTH}d}")
-
-
-_BUMPS = {"patch": bump_patch, "minor": bump_minor, "major": bump_major, "build": bump_build}
+_BUMPS = {"patch": bump_patch, "minor": bump_minor, "major": bump_major}
 
 
 if __name__ == "__main__":

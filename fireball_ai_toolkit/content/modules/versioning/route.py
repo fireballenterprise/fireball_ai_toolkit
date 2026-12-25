@@ -9,7 +9,7 @@ Exec lines (from the command files)::
 So the first token is the verb (``check`` | ``upgrade`` | ``bump``); the rest is a mix of an
 optional target (``--repo <name|path>`` or a bare leading token), an optional sub-arg
 (``libs`` / ``python`` / ``workflows`` / ``sdkman`` / ``rust`` / ``cdk`` for check; ``uv`` / ``python`` / ``libs`` /
-``sdkman`` / ``rust`` / ``cdk`` for upgrade; ``patch`` / ``minor`` / ``major`` / ``build`` for bump), and pass-through flags
+``sdkman`` / ``rust`` / ``cdk`` for upgrade; ``patch`` / ``minor`` / ``major`` for bump), and pass-through flags
 (``--dry-run``, ``--yes``, ``--sync``).
 
 For the current repo (no target), when the repo defines its own ``invoke versioning.<verb>`` task
@@ -31,7 +31,7 @@ from ..common.target_repo import delegate, resolve_target_repo
 _VERBS: dict[str, tuple[str, set[str]]] = {
     "check": ("versioning.check", {"libs", "python", "workflows", "sdkman", "rust", "cdk"}),
     "upgrade": ("versioning.upgrade", {"uv", "python", "libs", "sdkman", "rust", "cdk"}),
-    "bump": ("versioning.project", {"patch", "minor", "major", "build"}),
+    "bump": ("versioning.project", {"patch", "minor", "major"}),
 }
 
 _BASE = __package__.rsplit(".", 1)[0] if __package__ else "modules"

@@ -26,9 +26,3 @@ def project_bump_minor(_context):
 def project_bump_major(_context):
     """X.Y.Z -> (X+1).0.0. Milestone releases (e.g. the official 1.0.0)."""
     project_module.bump_major()
-
-
-@task
-def project_bump_build(_context):
-    """X.Y.Z -> X.Y.Z-001 -> -002. Manual feature-branch use only; never published."""
-    project_module.bump_build()
