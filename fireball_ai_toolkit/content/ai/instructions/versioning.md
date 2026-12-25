@@ -30,8 +30,8 @@ uv run --no-sync invoke versioning.bump build      # feature-branch build counte
 All four only rewrite `VERSION` — no commit, branch, push, tag, or workflow trigger. `project.py`
 has its **own** `get_repo_root()` keyed on `pyproject.toml` + `VERSION` — **not**
 `setup.properties.get_repo_root()`, which searches for the git-ignored `properties.yml` (absent in
-CI, where `version.yml` / `release.yml` run this). `setup.properties.get_repo_root()` also now
-honours `$SIDECAR_REPO_ROOT`; `project.py`'s does not, deliberately.
+CI, where `version.yml` / `release.yml` run this). Both honour `$SIDECAR_REPO_ROOT`, so a routed
+command bumps the repo it targets.
 
 ## When a New Version May Be Adopted (the age rule)
 One rule for every dependency, toolchain, runtime and SDK in the family. Nothing is adopted on release day.
