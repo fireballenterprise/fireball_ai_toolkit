@@ -1,6 +1,6 @@
 ---
 description: "Use when authoring slash commands / instruction files / Python modules, or adding a provider — the modules/CLI/AI stack and the generator-based provider architecture."
-applyTo: "**"
+applyTo: "modules/**,tasks/**,.fireball_ai_toolkit/skills/**"
 ---
 # Logic Architecture Instructions
 ## Core Principle
