@@ -75,6 +75,36 @@ A repo with a `Cargo.toml` is a Rust repo. Ruff's two jobs are split in Rust: **
   `cargo test --workspace --release` (always release). A repo's own full test task runs the lint gates first.
 - CI: a `workflow_dispatch` workflow running the same four steps, kept current even when CI is off.
 
+## Writing Tests: Lean, Useful, No Bloat
+The Owner's rule (2026-12-22): **a few hundred tests that really matter, not thousands.** A test earns its place only
+when it can find a real-world failure. The compiler (Rust especially) already checks types, borrows and exhaustive
+matches, so tests cover what it cannot. Keep suites light: shit still gets through, that is the nature of it.
+
+**Write a test when it guards real logic against a real input:**
+- a file-format round trip through the real reader/writer, ideally on a real sample file;
+- an invariant of a real algorithm (a fit, a solve, a merge) checked on real data from the real generator or template;
+- a regression for a bug that actually happened, named for it;
+- an integration of real components (our code against Matrix/Mesh/Kit types, the Swift/Rust bridge, a tool descriptor
+  against its handler, an older save read by the newer code).
+
+**Do not write:**
+- tests of constants, alphabetical order of a list, array lengths, enum counts, or anything the type system already pins
+  (sort once in the builder instead of testing the order);
+- serde round trips of hand-made structs, getters, builders, `Default` values;
+- mock-data tests that only mirror the code under test (the expected value copied from the implementation);
+- a second or third test of the same behaviour with small variations: one test per behaviour, the cases in a table inside it;
+- snapshots of wording or layout (titles, tab order, panel lists, error sentences): assert the code or kind, never the sentence;
+- tests added "for coverage", or the same logic tested again in a second language (the core owns the logic and is
+  tested once, in Rust; the shells test only that they draw and forward).
+
+**Your responsibility when you add or touch a test:** read the existing suite first (grep the module, the neighbouring
+files and the crate's `tests/`). Make sure the behaviour is not already covered, that you are not duplicating, and that you
+are not adding bloat; if an existing test covers it, strengthen that one. A test you touch leaves better than you found
+it: merge near-duplicates into one table-driven test, delete the ones that break these rules, group related tests in one
+file or suite instead of scattering them, make them independent so the runner can run them in parallel, and keep them fast
+(no sleeps, no network, no per-test heavy setup that can be shared). Do not throw test after test at a problem blindly.
+Reviews (`/review`, PR critics) flag test bloat the same way they flag bugs.
+
 ## Fix Issues — Never Disable Warnings
 ```python
 # ❌ WRONG — never do this without asking user first
