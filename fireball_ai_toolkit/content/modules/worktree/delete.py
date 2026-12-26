@@ -1,7 +1,8 @@
 """
 ``worktree delete`` — remove ONE child worktree and its local branch, after rechecking that it is eligible
 (see ``common.report``): clean, nothing in progress, not the current worktree, not a protected branch, and its local
-HEAD is the head of a merged pull request. The remote branch is never touched.
+HEAD is the head of a merged pull request, or is on the remote's default branch when there is no pull request. The remote
+branch is never touched.
 
 The path must name a registered child exactly (no fuzzy matching). Without ``--yes`` it asks on the terminal.
 

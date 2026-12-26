@@ -240,7 +240,7 @@ def test_list_reports_pr_state_cleanliness_and_eligibility(env):
     child = make_child(env)
     commit(child, "work.txt")
     rows = list_mod.list_children(env["parent"])["children"]
-    assert len(rows) == 1 and rows[0]["eligible"] is False and "no pull request found" in rows[0]["reasons"]
+    assert len(rows) == 1 and rows[0]["eligible"] is False and "no pull request found" in rows[0]["reasons"][0]
     merge_pr(env, child)
     rows = list_mod.list_children(env["parent"])["children"]
     assert rows[0]["eligible"] is True and rows[0]["pr"]["state"] == "MERGED" and rows[0]["clean"] is True
@@ -263,6 +263,19 @@ def test_delete_removes_an_eligible_child_and_only_its_local_branch(env):
         ).returncode
         == 0
     )
+
+
+def test_without_a_pr_delete_waits_until_the_work_is_on_the_default_branch(env):
+    """A repo that pushes straight to its default branch: a new child and an unpushed one stay, a landed one goes."""
+    child = make_child(env)
+    with pytest.raises(common.WorktreeError, match="no pull request found"):
+        delete.delete(env["parent"], str(child))
+    commit(child, "work.txt")
+    with pytest.raises(common.WorktreeError, match="no pull request found"):
+        delete.delete(env["parent"], str(child))
+    sh(child, "push", "-q", "origin", "HEAD:development")
+    assert delete.delete(env["parent"], str(child))["status"] == "deleted"
+    assert not child.exists() and not common.branch_exists(env["parent"], "feature/fleet-list")
 
 
 def test_delete_refuses_a_dirty_child(env):
