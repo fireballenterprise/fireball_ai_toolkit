@@ -1,4 +1,8 @@
 # Changelog
+## 2.4.22
+**`worktree.delete` works in repos without pull requests:** a clean child whose own commits are on the remote's default branch
+can be deleted; before, every child was refused with "no pull request found". A new child with no commits yet is still kept.
+
 ## 2.4.20
 **A new Python waits for x.y.1** (fireball_orchestrator#169, the dependency policy): `versioning.check --only python` no longer
 moves to a minor whose only release is x.y.0.

@@ -6,7 +6,8 @@ Words used throughout:
 - **parent** — the repository's main worktree (the first entry of `git worktree list`), normally on `development`.
 - **child** — any other worktree of that repository: one feature branch each, created by `create`.
 - **eligible** — a child that `delete` may remove: clean, no Git operation in progress, not the worktree the command
-  runs in, not on a protected branch, and its local HEAD is exactly the head commit of a *merged* pull request.
+  runs in, not on a protected branch, and its work has landed: its local HEAD is exactly the head commit of a *merged*
+  pull request, or (no pull request: a repo that pushes straight to its default branch) see `landed`.
 """
 
 from __future__ import annotations
@@ -263,6 +264,19 @@ class ChildReport:
         }
 
 
+def landed(cwd: Path, child: Worktree, remote: str = REMOTE) -> bool:
+    """The child's own commits are on ``remote``'s default branch (as last fetched). False for a branch that never got a
+    commit, which is new work, not finished work: its HEAD is still where its reflog starts (no reflog: can't tell)."""
+    moves = git(cwd, "reflog", "show", "--format=%H", f"refs/heads/{child.branch}", check=False).splitlines()
+    if not moves or moves[-1] == child.head:
+        return False
+    try:
+        base = default_base(parent_root(cwd), remote)
+    except WorktreeError:
+        return False
+    return git_ok(cwd, "merge-base", "--is-ancestor", child.head, f"refs/remotes/{remote}/{base}")
+
+
 def report(cwd: Path, child: Worktree) -> ChildReport:
     """Everything that decides whether ``child`` may be removed, checked now."""
     here = current_root(cwd)
@@ -289,7 +303,8 @@ def report(cwd: Path, child: Worktree) -> ChildReport:
     if dirty:
         r.reasons.append(f"{len(dirty)} uncommitted change(s)")
     if pr is None:
-        r.reasons.append("no pull request found")
+        if not child.branch or not landed(cwd, child):
+            r.reasons.append("no pull request found, and no commits of its own on the remote's default branch")
     elif pr.state != "MERGED":
         r.reasons.append(f"its pull request #{pr.number} is {pr.state.lower()}, not merged")
     elif pr.head != child.head:

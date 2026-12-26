@@ -1,5 +1,5 @@
 ---
-description: Use after pull requests merge to tidy up child git worktrees — syncs the parent's base branch, then removes every clean child whose local HEAD is a merged PR's head (after confirming the paths and closing their windows). Equivalent to /worktree-cleanup.
+description: Use after pull requests merge to tidy up child git worktrees — syncs the parent's base branch, then removes every clean child whose local HEAD is a merged PR's head, or is on the default branch in a repo without PRs (after confirming the paths and closing their windows). Equivalent to /worktree-cleanup.
 argument-hint: ''
 hints:
 - clean up worktrees
